@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A股风云录 · 典藏卡开包</title>
+<meta name="description" content="A股风云录典藏卡：妖股、游资、量化、战法、黑话、股民语录六大卡包开包收集。典藏娱乐，公开资料整理，不构成投资建议。">
+<link rel="stylesheet" href="src/styles.css?v=1">
+</head>
+<body>
+<h1 class="sr-only">A股风云录 · 典藏卡开包游戏</h1>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-logo">A股风云录</span>
+    <span class="brand-sub">典藏卡 · 开包收集</span>
+  </div>
+  <div class="top-actions">
+    <button class="util-btn" id="binderBtnTop" type="button">典藏册 <b id="totalProgress">0/74</b></button>
+    <button class="util-btn" id="muteBtn" type="button" aria-pressed="false">音效：开</button>
+  </div>
+</header>
+
+<main>
+  <!-- 六包陈列架 -->
+  <section id="viewShelf" class="view">
+    <div class="shelf-grid" id="shelfGrid"></div>
+    <p class="foot-note">典藏娱乐 · 公开资料整理 · 不构成投资建议</p>
+  </section>
+
+  <!-- 开包舞台 -->
+  <section id="viewStage" class="view" hidden>
+    <div class="stage-head">
+      <button class="util-btn" id="backBtn" type="button">← 陈列架</button>
+      <div class="stage-title">
+        <b id="stagePackName">妖股包</b>
+        <span id="stagePity"></span>
+      </div>
+      <div class="stage-inv">库存 <b id="stageInv">0</b></div>
+    </div>
+
+    <div class="stage-area" id="stageArea">
+      <canvas id="fxCanvas" aria-hidden="true"></canvas>
+      <div class="pack-wrap" id="packWrap">
+        <div class="pack" id="packEl">
+          <div class="pack-strip" id="packStrip" aria-hidden="true"></div>
+          <div class="pack-flap" id="packFlap" aria-hidden="true"></div>
+          <div class="pack-body">
+            <div class="pack-brand">A股风云录</div>
+            <div class="pack-name" id="packNameEl">妖股包</div>
+            <div class="pack-sub" id="packSubEl"></div>
+            <svg class="pack-candles" viewBox="0 0 120 44" aria-hidden="true">
+              <g>
+                <rect x="6" y="18" width="7" height="14" fill="#e63a46"/><line x1="9.5" y1="12" x2="9.5" y2="38" stroke="#e63a46"/>
+                <rect x="24" y="12" width="7" height="12" fill="#e63a46"/><line x1="27.5" y1="7" x2="27.5" y2="30" stroke="#e63a46"/>
+                <rect x="42" y="20" width="7" height="10" fill="#19a05a"/><line x1="45.5" y1="15" x2="45.5" y2="35" stroke="#19a05a"/>
+                <rect x="60" y="8" width="7" height="13" fill="#e63a46"/><line x1="63.5" y1="3" x2="63.5" y2="27" stroke="#e63a46"/>
+                <rect x="78" y="14" width="7" height="11" fill="#e63a46"/><line x1="81.5" y1="9" x2="81.5" y2="31" stroke="#e63a46"/>
+                <rect x="96" y="5" width="7" height="12" fill="#e63a46"/><line x1="99.5" y1="1" x2="99.5" y2="23" stroke="#e63a46"/>
+              </g>
+            </svg>
+            <div class="pack-spec">5 张卡 / 包 · 每包保底 R 以上</div>
+            <div class="pack-disclaimer">典藏娱乐 · 不构成投资建议</div>
+          </div>
+        </div>
+        <p class="stage-hint" id="stageHint">按住封口横向拖动撕开，或点「撕开」</p>
+      </div>
+      <div class="fan" id="fan" hidden></div>
+    </div>
+
+    <div class="stage-controls" id="stageControls">
+      <button class="ctl-btn" id="shakeBtn" type="button">摇包验包</button>
+      <button class="ctl-btn primary" id="tearBtn" type="button">撕开</button>
+      <button class="ctl-btn" id="claimBtn" type="button">领包 +2</button>
+      <button class="ctl-btn primary" id="flipAllBtn" type="button" hidden>一键翻开</button>
+      <button class="ctl-btn" id="againBtn" type="button" hidden>再来一包</button>
+      <button class="ctl-btn" id="binderBtnStage" type="button">典藏册</button>
+    </div>
+  </section>
+</main>
+
+<!-- 典藏册 -->
+<div class="modal" id="binderModal" hidden>
+  <div class="modal-backdrop" data-close-binder></div>
+  <div class="modal-panel" role="dialog" aria-label="典藏册">
+    <header class="modal-head">
+      <b>典藏册</b>
+      <span id="binderStats"></span>
+      <button class="util-btn" id="closeBinderBtn" type="button">关闭 ✕</button>
+    </header>
+    <div class="binder-tabs" id="binderTabs"></div>
+    <div class="binder-filters" id="binderFilters"></div>
+    <div class="binder-grid" id="binderGrid"></div>
+    <div class="binder-history">
+      <b>开包历史</b>
+      <span id="historyTotal"></span>
+      <ul id="historyList"></ul>
+    </div>
+    <footer class="modal-foot">
+      <span>典藏娱乐 · 公开资料整理 · 不构成投资建议</span>
+      <button class="util-btn danger" id="resetBtn" type="button">重置存档</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 卡牌检视 -->
+<div class="modal" id="inspectModal" hidden>
+  <div class="modal-backdrop" data-close-inspect></div>
+  <div class="inspect-wrap">
+    <div class="inspect-card" id="inspectCard"></div>
+    <div class="inspect-detail" id="inspectDetail"></div>
+    <button class="util-btn inspect-close" id="inspectClose" type="button">✕</button>
+  </div>
+</div>
+
+<div class="banner" id="banner" hidden>
+  <span id="bannerKicker"></span>
+  <strong id="bannerTitle"></strong>
+</div>
+
+<script type="module" src="src/main.js?v=1"></script>
+</body>
+</html>
