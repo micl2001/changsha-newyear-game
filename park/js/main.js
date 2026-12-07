@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { buildPagoda } from './pagoda.js';
 import { buildWorld } from './world.js';
 import { buildAttractions } from './attractions.js';
+import { buildDressing } from './dressing.js';
 import { SPOTS, spotById } from './layout.js';
 
 /* ---------------- 存档：灯笼收集进度 ---------------- */
@@ -90,6 +91,10 @@ scene.add(attractions.group);
   for (const id of attractions.ids)
     attractions.setLit(id, allLit || !!state.done[id]);
 }
+
+/* Phase C：全园环境点缀（氛围层，不接入存档；终局经 ParkDressing.setFestive 提亮） */
+const dressing = buildDressing();
+scene.add(dressing.group);
 
 /* ---------------- 光影（仿苹果地图夜景语言） ---------------- */
 scene.add(new THREE.HemisphereLight(0x9db8e8, 0x131c2a, 0.5));
@@ -240,11 +245,13 @@ function perfTick(now) {
       m.castShadow = false;
       m.count = Math.floor(fullTreeCount * 0.65);
     }
+    dressing.setPerfStage(1); // 点缀：灯串灯泡密度降至 55%
   } else if (perfStage === 1 && fps < 27) {
     perfStage = 2;
     autoRotateKilled = true;
     controls.autoRotate = false;
     renderer.setPixelRatio(1);
+    dressing.setPerfStage(2); // 点缀：灯泡再降至 30% 并关石灯泛光盘
   }
 }
 
