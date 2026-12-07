@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>祈年灯会乐园</title>
+<link rel="stylesheet" href="./css/park.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./assets/three/three.module.js",
+    "three/addons/": "./assets/three/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels"></div>
+
+<header id="hud">
+  <div class="hud-title">祈年灯会乐园</div>
+  <div class="hud-sub"><span id="progress">🏮 0/10</span><span class="hud-hint">集齐十盏灯笼，点亮全园</span></div>
+</header>
+
+<button id="musicBtn" type="button" disabled aria-disabled="true" title="音乐筹备中">♪</button>
+
+<div id="infobar" role="dialog" aria-hidden="true">
+  <div class="info-main">
+    <div class="info-head">
+      <span id="infoName"></span>
+      <span id="infoStatus" class="info-status"></span>
+    </div>
+    <p id="infoIntro"></p>
+  </div>
+  <button id="infoClose" type="button" aria-label="关闭">×</button>
+</div>
+
+<div class="hint">拖动旋转 · 双指缩放 · 点景点看介绍</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

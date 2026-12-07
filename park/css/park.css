@@ -1,0 +1,93 @@
+/* 祈年灯会乐园 — Phase A 外壳样式（系统字体，夜景） */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  background: #070d1a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#app, #app canvas { position: fixed; inset: 0; display: block; }
+
+/* 景点标签覆盖层 */
+#labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.spot-label {
+  position: absolute; left: 0; top: 0;
+  padding: 4px 10px 5px; border-radius: 999px;
+  font-size: 12.5px; letter-spacing: 0.1em; white-space: nowrap;
+  color: #e9effc; background: rgba(9, 15, 29, 0.52);
+  border: 1px solid rgba(160, 190, 235, 0.16);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.25s ease;
+  will-change: transform;
+}
+.spot-label.active {
+  color: #ffd9a0; border-color: rgba(255, 190, 110, 0.45);
+  background: rgba(43, 26, 10, 0.55);
+}
+
+/* 左上 HUD */
+#hud {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 14px; z-index: 5;
+  padding: 9px 13px 8px; border-radius: 13px;
+  background: rgba(9, 15, 29, 0.46);
+  border: 1px solid rgba(160, 190, 235, 0.14);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: #e9effc; pointer-events: none;
+}
+.hud-title { font-size: 16px; font-weight: 600; letter-spacing: 0.14em; }
+.hud-sub { margin-top: 3px; font-size: 11.5px; letter-spacing: 0.06em; color: rgba(214, 226, 248, 0.78); }
+.hud-sub #progress { color: #ffcf87; font-weight: 600; }
+.hud-hint { margin-left: 8px; color: rgba(214, 226, 248, 0.5); }
+
+/* 右上音乐按钮（本阶段禁用占位） */
+#musicBtn {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; z-index: 5;
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid rgba(160, 190, 235, 0.14);
+  background: rgba(9, 15, 29, 0.46);
+  color: rgba(214, 226, 248, 0.38); font-size: 18px; line-height: 1;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+#musicBtn:disabled { cursor: default; }
+
+/* 底部景点信息条 */
+#infobar {
+  position: fixed; left: 12px; right: 12px; z-index: 6;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 13px 14px 12px; border-radius: 16px;
+  background: rgba(10, 16, 30, 0.72);
+  border: 1px solid rgba(160, 190, 235, 0.16);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: #e9effc;
+  transform: translateY(16px); opacity: 0; pointer-events: none;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+#infobar.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.info-main { flex: 1; min-width: 0; }
+.info-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+#infoName { font-size: 15.5px; font-weight: 600; letter-spacing: 0.08em; }
+.info-status {
+  font-size: 11px; letter-spacing: 0.06em; padding: 2.5px 8px; border-radius: 999px;
+  color: #ffcf87; border: 1px solid rgba(255, 190, 110, 0.35);
+  background: rgba(60, 36, 8, 0.35);
+}
+.info-status.done { color: #b7f0c0; border-color: rgba(130, 230, 150, 0.35); background: rgba(14, 48, 22, 0.35); }
+#infoIntro { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: rgba(222, 233, 250, 0.88); }
+#infoClose {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(160, 190, 235, 0.16);
+  background: rgba(20, 30, 50, 0.5); color: rgba(233, 239, 252, 0.8);
+  font-size: 17px; line-height: 1; cursor: pointer;
+}
+
+.hint {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 4;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  font-size: 11px; letter-spacing: 0.12em; color: rgba(205, 220, 245, 0.45);
+  pointer-events: none; white-space: nowrap;
+  transition: opacity 0.3s ease;
+}
+#infobar.show ~ .hint { opacity: 0; }
