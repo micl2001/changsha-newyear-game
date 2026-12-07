@@ -2,7 +2,7 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=2';
+import { PACKS, CARDS } from './cards-data.js?v=3';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -42,34 +42,35 @@ export function patternDataUri(key) {
 // 稀有度元数据（prism 键名）：N=common / R=rare / SR=holo / SSR=ultra / UR=secret
 export const RARITY_META = {
   common: { rank: 1, autoFlip: true, aura: null, shockColor: '#9aa0ab' },
-  rare: { rank: 2, autoFlip: false, aura: '#7c6bff', shockColor: '#7c6bff' },
-  holo: { rank: 3, autoFlip: false, aura: '#3ad8ff', shockColor: '#3ad8ff' },
-  ultra: { rank: 4, autoFlip: false, aura: '#b18cff', shockColor: '#b18cff' },
+  rare: { rank: 2, autoFlip: false, aura: '#aeb6c2', shockColor: '#c9ced6' },
+  holo: { rank: 3, autoFlip: false, aura: '#d8b25c', shockColor: '#d8b25c' },
+  ultra: { rank: 4, autoFlip: false, aura: '#e0a387', shockColor: '#e0a387' },
   secret: { rank: 5, autoFlip: false, aura: '#ffd454', shockColor: '#ffd454' },
 };
 
 export const MASCOT_CONFIG = { rigged: false, image: '', blinkClose: 0.12 };
 
+/* 框体金属色分档（设计简报要素 5）：N 哑光铅灰 / R 拉丝银 / SR 冷金 / SSR 玫瑰金 / UR 赤金深底 */
 const TIER_STYLE = {
   secret: {
     frameBg: 'linear-gradient(160deg,#4a3405,#181003 55%,#2c1f04)',
-    plaqueBg: 'rgba(26,18,2,0.94)', textColor: '#ffe9a8', windowBg: 'linear-gradient(160deg,#3d2c05,#120c02)', edgeColor: '#ffd454',
+    plaqueBg: 'rgba(26,18,2,0.94)', textColor: '#ffe9a8', windowBg: 'linear-gradient(160deg,#3d2c05,#120c02)', edgeColor: '#e3a92c',
   },
   ultra: {
-    frameBg: 'linear-gradient(160deg,#2b1454,#0e0824 55%,#1c0d40)',
-    plaqueBg: 'rgba(17,10,40,0.94)', textColor: '#e6d7ff', windowBg: 'linear-gradient(160deg,#2a1650,#0d061e)', edgeColor: '#b18cff',
+    frameBg: 'linear-gradient(160deg,#4a2620,#1d0f0c 55%,#331a14)',
+    plaqueBg: 'rgba(29,15,12,0.94)', textColor: '#f3ddd2', windowBg: 'linear-gradient(160deg,#3a1e18,#140a08)', edgeColor: '#d99f8a',
   },
   holo: {
-    frameBg: 'linear-gradient(160deg,#07384a,#081824 55%,#0b2a3a)',
-    plaqueBg: 'rgba(7,24,34,0.94)', textColor: '#cdf3ff', windowBg: 'linear-gradient(160deg,#0a3547,#061420)', edgeColor: '#3ad8ff',
+    frameBg: 'linear-gradient(160deg,#3d2f10,#171106 55%,#2a1f08)',
+    plaqueBg: 'rgba(23,17,6,0.94)', textColor: '#f0e3bb', windowBg: 'linear-gradient(160deg,#2e2408,#100c02)', edgeColor: '#d8b25c',
   },
   rare: {
-    frameBg: 'linear-gradient(160deg,#201e56,#0d0c28 55%,#18164a)',
-    plaqueBg: 'rgba(14,13,36,0.94)', textColor: '#d9d5ff', windowBg: 'linear-gradient(160deg,#1e1c4e,#0b0a24)', edgeColor: '#7c6bff',
+    frameBg: 'linear-gradient(160deg,#2c2f36,#121317 55%,#1e2026)',
+    plaqueBg: 'rgba(18,19,23,0.94)', textColor: '#e8eaee', windowBg: 'linear-gradient(160deg,#26282e,#0f1013)', edgeColor: '#c9ced6',
   },
   common: {
     frameBg: 'linear-gradient(160deg,#26282e,#111215 55%,#1c1d22)',
-    plaqueBg: 'rgba(17,18,21,0.94)', textColor: '#eceef2', windowBg: 'linear-gradient(160deg,#232529,#0f1013)', edgeColor: '#9aa0ab',
+    plaqueBg: 'rgba(17,18,21,0.94)', textColor: '#eceef2', windowBg: 'linear-gradient(160deg,#232529,#0f1013)', edgeColor: '#7d838d',
   },
 };
 const TIER_MARK = { secret: '★★★★★', ultra: '★★★★', holo: '★★★', rare: '★★', common: '★' };
@@ -322,6 +323,103 @@ function tagTrait(c) {
   }
 }
 
+/* 卡面核心字段（用户定稿：介绍段落一律撤下卡面，只留核心字段；完整文字走「详细介绍」浮层）
+   hero = 英雄数字（妖股倍数半骑画窗 / 量化规模）；faceMain/faceSub = 数据区主/副行 */
+function faceFields(c) {
+  switch (c.kind) {
+    case 'yaogu':
+      return {
+        code: c.code || '',
+        hero: `×${c.multiple}`,
+        heroSm: false,
+        faceMain: c.intervalText || '',
+        faceSub: `收盘 ${c.lowClose} → ${c.highClose}`,
+      };
+    case 'youzi':
+    case 'egg':
+      return { code: '', hero: '', heroSm: false, faceMain: c.record || '', faceSub: [c.seats, c.style].filter(Boolean).join(' · ') };
+    case 'lianghua':
+      return { code: '', hero: c.aum || '', heroSm: true, faceMain: `成立 ${c.founded || '—'}`, faceSub: c.strategy || c.highlight || '' };
+    case 'zhanfa':
+      return { code: '', hero: '', heroSm: false, faceMain: c.koujue ? `「${c.koujue}」` : '', faceSub: c.related ? `关联形态 · ${c.related}` : '' };
+    case 'heihua':
+      return { code: '', hero: '', heroSm: false, faceMain: c.meaning || '', faceSub: '' };
+    case 'yulu':
+      return c.form === 'panda'
+        ? { code: '', hero: '', heroSm: false, faceMain: c.quote || '', faceSub: c.source || '' }
+        : { code: '', hero: '', heroSm: false, faceMain: c.source || '', faceSub: '' };
+    default:
+      return { code: '', hero: '', heroSm: false, faceMain: '', faceSub: '' };
+  }
+}
+
+/* ================= 卡背（A股专属重做，设计简报要素 6） =================
+   深酒红底 + 双色菱形织纹（CSS）+ 玑镂玫瑰花结（摆线方程自研生成）+ 中央 K 线烛台徽记，无文字 */
+function gcd2(a, b) { return b ? gcd2(b, a % b) : a; }
+function hypoPoints(R, r, d, cx, cy, scale, rotDeg) {
+  const revs = r / gcd2(R, r);
+  const total = Math.PI * 2 * revs;
+  const steps = Math.min(1100, Math.max(240, Math.round(revs * 160)));
+  const rot = (rotDeg * Math.PI) / 180;
+  const cosR = Math.cos(rot), sinR = Math.sin(rot);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * total;
+    const x = (R - r) * Math.cos(t) + d * Math.cos(((R - r) / r) * t);
+    const y = (R - r) * Math.sin(t) - d * Math.sin(((R - r) / r) * t);
+    pts.push(`${(cx + (x * cosR - y * sinR) * scale).toFixed(1)},${(cy + (x * sinR + y * cosR) * scale).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+function epiPoints(R, r, d, cx, cy, scale, rotDeg) {
+  const revs = r / gcd2(R + r, r);
+  const total = Math.PI * 2 * revs;
+  const steps = Math.min(900, Math.max(240, Math.round(revs * 160)));
+  const rot = (rotDeg * Math.PI) / 180;
+  const cosR = Math.cos(rot), sinR = Math.sin(rot);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * total;
+    const x = (R + r) * Math.cos(t) - d * Math.cos(((R + r) / r) * t);
+    const y = (R + r) * Math.sin(t) - d * Math.sin(((R + r) / r) * t);
+    pts.push(`${(cx + (x * cosR - y * sinR) * scale).toFixed(1)},${(cy + (x * sinR + y * cosR) * scale).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+export function cardBackSVG() {
+  const cx = 50, cy = 70;
+  // 双线框之间的小菱格带（沿内框四边等距排布）
+  let band = '';
+  const dia = (x, y, s, op) =>
+    `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" transform="rotate(45 ${x} ${y})" fill="#e8c987" fill-opacity="${op}"/>`;
+  for (let x = 12; x <= 88; x += 6.3) { band += dia(x, 8.2, 1.7, 0.5) + dia(x, 131.8, 1.7, 0.5); }
+  for (let y = 14; y <= 126; y += 6.3) { band += dia(8.2, y, 1.7, 0.5) + dia(91.8, y, 1.7, 0.5); }
+  const corners = [[8.2, 8.2], [91.8, 8.2], [8.2, 131.8], [91.8, 131.8]].map(([x, y]) => dia(x, y, 3.4, 0.9)).join('');
+  // 中央烛台徽记：三根蜡烛（红涨绿跌，A股读法）+ 一根金色均线
+  const candle = (x, top, bot, bodyTop, bodyBot, col) =>
+    `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="${col}" stroke-width="0.9"/>` +
+    `<rect x="${x - 1.9}" y="${bodyTop}" width="3.8" height="${bodyBot - bodyTop}" fill="${col}"/>`;
+  const medallion =
+    `<circle cx="${cx}" cy="${cy}" r="14.5" fill="#1c0d10" stroke="#d8b36a" stroke-width="0.9"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="12.6" fill="none" stroke="#d8b36a" stroke-opacity="0.45" stroke-width="0.45"/>` +
+    candle(cx - 6.4, cy - 3.4, cy + 5.2, cy - 1.8, cy + 3.4, '#19a05a') +
+    candle(cx, cy - 7.6, cy + 3.2, cy - 5.8, cy + 1.2, '#e63a46') +
+    candle(cx + 6.4, cy - 5.4, cy + 6.4, cy - 3.6, cy + 4.6, '#e63a46') +
+    `<polyline points="${cx - 9},${cy + 6.8} ${cx - 3},${cy + 4.4} ${cx + 3},${cy + 1.8} ${cx + 9},${cy - 1.6}" fill="none" stroke="#e8c987" stroke-width="0.9" stroke-linecap="round"/>`;
+  return (
+    `<svg class="card-back-guilloche" viewBox="0 0 100 140" aria-hidden="true">` +
+    `<rect x="2.6" y="2.6" width="94.8" height="134.8" rx="4.4" fill="none" stroke="#d8b36a" stroke-opacity="0.85" stroke-width="0.9"/>` +
+    `<rect x="5.6" y="5.6" width="88.8" height="128.8" rx="3.4" fill="none" stroke="#d8b36a" stroke-opacity="0.5" stroke-width="0.5"/>` +
+    band + corners +
+    `<polyline points="${hypoPoints(100, 30, 62, cx, cy, 0.295, 0)}" fill="none" stroke="#d8b36a" stroke-opacity="0.5" stroke-width="0.42"/>` +
+    `<polyline points="${hypoPoints(100, 36, 58, cx, cy, 0.315, 24)}" fill="none" stroke="#b98c46" stroke-opacity="0.42" stroke-width="0.38"/>` +
+    `<polyline points="${epiPoints(60, 24, 40, cx, cy, 0.30, 8)}" fill="none" stroke="#eed9a0" stroke-opacity="0.34" stroke-width="0.36"/>` +
+    medallion +
+    `</svg>`
+  );
+}
+
 function detailLines(c) {
   const rows = [];
   const row = (k, v) => { if (v) rows.push([k, String(v)]); };
@@ -341,10 +439,17 @@ export const CARD_POOL = CARDS.map((c) => {
   const t = TIER_STYLE[rarity];
   const art = artFor(c);
   const { tag, trait } = tagTrait(c);
+  const face = faceFields(c);
   return {
     id: c.id,
     serial: c.serial,
     name: c.name,
+    kind: c.kind,
+    code: face.code,
+    hero: face.hero,
+    heroSm: face.heroSm,
+    faceMain: face.faceMain,
+    faceSub: face.faceSub,
     tag,
     trait,
     intro: trait,

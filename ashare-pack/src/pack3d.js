@@ -34,9 +34,9 @@ function makeCrinkleNormalTexture(THREE) {
   const folds = Array.from({ length: 9 }, () => ({
     ang: rnd() * Math.PI, freq: 2 + rnd() * 5, phase: rnd() * 9, amp: 0.5 + rnd() * 0.8,
   }));
-  // 细碎皱纹：随机小高斯凸点
-  const bumps = Array.from({ length: 260 }, () => ({
-    x: rnd() * S, y: rnd() * S, r: 2 + rnd() * 7, amp: (rnd() - 0.35) * 1.4,
+  // 细碎皱纹：随机小高斯凸点（只进法线贴图；密度与幅度已下调，避免脏点感）
+  const bumps = Array.from({ length: 150 }, () => ({
+    x: rnd() * S, y: rnd() * S, r: 2 + rnd() * 7, amp: (rnd() - 0.4) * 0.8,
   }));
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
@@ -162,17 +162,12 @@ function paintFront(THREE, theme, brand) {
   const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
   const ctx = cv.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, TW * 0.7, TH);
-  g.addColorStop(0, shade(theme.color, 0.16));
+  g.addColorStop(0, shade(theme.color, 0.20));
   g.addColorStop(0.48, theme.color);
-  g.addColorStop(1, shade(theme.color, -0.38));
+  g.addColorStop(1, shade(theme.color, -0.20));
   ctx.fillStyle = g; ctx.fillRect(0, 0, TW, TH);
   drawPattern(ctx, theme.pattern, 0, 92, TW, TH - 184);
-  // 箔面细颗粒
-  const rnd = mulberry(theme.packId.length * 977 + 13);
-  for (let i = 0; i < 1100; i++) {
-    ctx.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,0'},${(0.02 + rnd() * 0.04).toFixed(3)})`;
-    ctx.fillRect(rnd() * TW, rnd() * TH, 1.6, 1.6);
-  }
+  // 注：albedo 保持干净明亮——不画任何噪点/颗粒；褶皱只走 normal 贴图与材质高光
   // 封口带（上下压纹）
   for (const y0 of [0, TH - 92]) {
     const sg = ctx.createLinearGradient(0, y0, 0, y0 + 92);
@@ -228,8 +223,8 @@ function paintFront(THREE, theme, brand) {
   ctx.fillText('A-SHARE ARCHIVE · 典藏娱乐 · 不构成投资建议', cx, 1018);
   // 侧边基础明暗（真实高光由材质与环境光负责，这里只压底）
   const side = ctx.createLinearGradient(0, 0, TW, 0);
-  side.addColorStop(0, 'rgba(255,255,255,0.10)'); side.addColorStop(0.14, 'rgba(255,255,255,0)');
-  side.addColorStop(0.86, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,0.26)');
+  side.addColorStop(0, 'rgba(255,255,255,0.08)'); side.addColorStop(0.14, 'rgba(255,255,255,0)');
+  side.addColorStop(0.86, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,0.15)');
   ctx.fillStyle = side; ctx.fillRect(0, 0, TW, TH);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -243,8 +238,8 @@ function paintBack(THREE, theme, brand) {
   ctx.save();
   ctx.translate(TW, 0); ctx.scale(-1, 1); // 背面预镜像，从背后看字正
   const g = ctx.createLinearGradient(0, 0, TW * 0.6, TH);
-  g.addColorStop(0, shade(theme.color, -0.10));
-  g.addColorStop(1, shade(theme.color, -0.48));
+  g.addColorStop(0, shade(theme.color, -0.06));
+  g.addColorStop(1, shade(theme.color, -0.32));
   ctx.fillStyle = g; ctx.fillRect(0, 0, TW, TH);
   for (const y0 of [0, TH - 92]) {
     ctx.fillStyle = shade(theme.color, -0.36); ctx.fillRect(0, y0, TW, 92);
@@ -289,7 +284,7 @@ function paintBack(THREE, theme, brand) {
 export async function createPack3D(canvas, { getPose, onPerfFail } = {}) {
   let THREE;
   try {
-    THREE = await import('./three/three.module.js?v=2');
+    THREE = await import('./three/three.module.js?v=3');
   } catch { return null; }
 
   let renderer;
@@ -348,11 +343,11 @@ export async function createPack3D(canvas, { getPose, onPerfFail } = {}) {
   const geo = makePillowGeometry(THREE);
   const sideMat = new THREE.MeshPhysicalMaterial({
     color: 0x8a8f99, metalness: 0.95, roughness: 0.34, clearcoat: 0.4, clearcoatRoughness: 0.4,
-    normalMap: crinkle, normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 1.0,
+    normalMap: crinkle, normalScale: new THREE.Vector2(0.18, 0.18), envMapIntensity: 1.0,
   });
   const frontMat = new THREE.MeshPhysicalMaterial({
     metalness: 0.88, roughness: 0.29, clearcoat: 0.55, clearcoatRoughness: 0.32,
-    normalMap: crinkle, normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 1.15,
+    normalMap: crinkle, normalScale: new THREE.Vector2(0.24, 0.24), envMapIntensity: 1.15,
   });
   const backMat = frontMat.clone();
   const pouch = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, frontMat, backMat]);
@@ -485,6 +480,17 @@ export async function createPack3D(canvas, { getPose, onPerfFail } = {}) {
       reflMats[4].map = t.front; reflMats[4].needsUpdate = true;
       reflMats[5].map = t.back; reflMats[5].needsUpdate = true;
       sideMat.color.set(theme.shadow).lerp(new THREE.Color(0x9aa0ab), 0.45);
+    },
+    // 撕封衔接：把同一张 Canvas 包装贴图导出给 2D 撕封包当包面，保证 3D→2D 不换脸
+    getFrontURL(theme, brand) {
+      const t = texturesFor(theme, brand);
+      if (!t.frontURL) t.frontURL = t.front.image.toDataURL('image/jpeg', 0.9);
+      return t.frontURL;
+    },
+    getBackURL(theme, brand) {
+      const t = texturesFor(theme, brand);
+      if (!t.backURL) t.backURL = t.back.image.toDataURL('image/jpeg', 0.9);
+      return t.backURL;
     },
     setActive,
     resize: layout,

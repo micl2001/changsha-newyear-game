@@ -6,7 +6,7 @@
   <meta name="description" content="A股风云录 · 典藏卡开包：妖股、顶级游资、量化机构、知名战法、股市黑话、股民语录六大卡包，74 张典藏卡开包收集。典藏娱乐，公开资料整理，不构成投资建议。">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314070a'/><path d='M17.5 3 7 18h6l-1.5 11L22 14h-6z' fill='%23e63a46'/></svg>">
   <title>A股风云录 · 典藏卡开包</title>
-  <link rel="stylesheet" href="src/styles.css?v=2">
+  <link rel="stylesheet" href="src/styles.css?v=3">
 </head>
 <body>
   <h1 class="sr-only">A股风云录 · 典藏卡开包游戏</h1>
@@ -84,11 +84,6 @@
     <div class="pack-dots" id="packDots" aria-hidden="true"></div>
 
     <div class="scene" id="scene">
-      <!-- 袋口内侧光流层 -->
-      <div class="jet-anchor" id="jetAnchor" aria-hidden="true">
-        <svg class="light-jet" id="lightJet" viewBox="0 0 100 76"></svg>
-      </div>
-
       <!-- 立体镀铝复合膜补充包 -->
       <div class="pack" id="pack">
         <div class="pouch-face front" aria-hidden="true">
@@ -143,63 +138,43 @@
     <canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
   </main>
 
-  <!-- 检视操作栏：保存卡图 -->
+  <!-- 检视操作簇（右上浮置）：详细介绍 / 保存卡图 / 收起 -->
   <div class="showcase-bar" id="showcaseBar" hidden>
-    <button class="showcase-save" id="saveCardBtn" type="button">保存卡图</button>
-    <button class="showcase-close" id="closeShowcaseBtn" type="button">收起</button>
+    <button class="showcase-btn gold" id="detailBtn" type="button">详细介绍</button>
+    <button class="showcase-btn" id="saveCardBtn" type="button">保存卡图</button>
+    <button class="showcase-btn" id="closeShowcaseBtn" type="button">收起</button>
   </div>
 
-  <!-- 底部手势轻提示与一体化精密控制台 -->
+  <!-- 底部区：手势提示 + 一行细状态条 + 紧凑动作行（开包展示/检视时整体退隐） -->
   <div class="bottom-chrome">
     <p class="gesture-hint" id="gestureHint">按住封口横向拖动撕开 · 可先摇包透视稀有度</p>
 
-    <footer class="console-dock" id="controlConsole" aria-label="抽卡与图鉴控制台">
-      <button class="console-item binder-trigger" id="binderBtn" type="button" aria-haspopup="dialog" aria-controls="binderModal">
-        <svg class="binder-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-          <rect x="3" y="2.5" width="14" height="15" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M6.8 2.5v15M10.2 7.2h3.8M10.2 10.4h2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        <span class="console-meta">
-          <span class="console-kicker">典藏册</span>
-          <strong class="console-val" id="binderCount">0 / 74</strong>
-        </span>
-        <i class="binder-bar" aria-hidden="true"><i id="binderFill"></i></i>
-      </button>
+    <p class="status-strip" role="status"><span id="statusLine">妖股包 · 库存 3 包 · SR保底 0/3 · SSR保底 0/10 · 图鉴 0/74</span></p>
 
-      <i class="console-sep" aria-hidden="true"></i>
-
-      <div class="console-item pity-meter" id="pityBadge" aria-live="polite">
-        <span class="pity-pips" aria-hidden="true">
-          <i class="pity-pip active"></i>
-          <i class="pity-pip"></i>
-          <i class="pity-pip"></i>
-        </span>
-        <span class="console-meta">
-          <span class="console-kicker">保底进度</span>
-          <strong class="console-val" id="pityText">SR 0/3 · SSR 0/10</strong>
-        </span>
-      </div>
-
-      <i class="console-sep" aria-hidden="true"></i>
-
+    <footer class="console-dock" id="controlConsole" aria-label="抽卡控制台">
       <div class="console-actions" id="actionDock">
         <button class="dock-btn secondary" id="shakeBtn" type="button">摇包验包</button>
         <button class="dock-btn primary" id="openBtn" type="button">开包</button>
-        <button class="dock-btn primary" id="flipAllBtn" type="button" hidden>一键翻开</button>
-        <button class="dock-btn primary" id="againBtn" type="button" hidden>再来一包</button>
+        <button class="dock-btn luck" id="luckBtn" type="button" title="领取卡包（每次 +2 包）"><span id="luckBtnText">领包 +2</span></button>
       </div>
-
-      <i class="console-sep" aria-hidden="true"></i>
-
-      <button class="console-item luck-switch" id="luckBtn" type="button" title="领取卡包（每次 +2 包）">
-        <i class="luck-led" aria-hidden="true"></i>
-        <span class="console-meta">
-          <span class="console-kicker">卡包库存 · 点我领包 +2</span>
-          <strong class="console-val" id="luckLabel">剩余 3 包</strong>
-        </span>
-      </button>
     </footer>
   </div>
+
+  <!-- 展示态紧凑动作条（仅 spread 状态浮现） -->
+  <div class="spread-bar" id="spreadBar">
+    <button class="dock-btn primary" id="flipAllBtn" type="button" hidden>一键翻开</button>
+    <button class="dock-btn primary" id="againBtn" type="button" hidden>再来一包</button>
+  </div>
+
+  <!-- 典藏册入口：左下角拟真小书（皮革封皮 + 书脊 + 书页侧边） -->
+  <button class="book-btn" id="binderBtn" type="button" aria-haspopup="dialog" aria-controls="binderModal" aria-label="打开典藏册">
+    <span class="book-spine" aria-hidden="true"></span>
+    <span class="book-cover">
+      <b class="book-title">典藏册</b>
+      <small class="book-count" id="binderCount">0 / 74</small>
+    </span>
+    <span class="book-pages" aria-hidden="true"></span>
+  </button>
 
   <!-- 74 卡典藏册弹窗（未收录一律空卡槽） -->
   <div class="binder-modal" id="binderModal" role="dialog" aria-modal="true" aria-labelledby="binderTitle" hidden>
@@ -215,18 +190,36 @@
           <button class="binder-close" id="closeBinderBtn" type="button" aria-label="关闭典藏卡册">关闭</button>
         </div>
       </header>
+      <div class="binder-viewtabs" role="tablist" aria-label="典藏册视图">
+        <button class="view-tab on" id="viewTabAlbum" type="button" role="tab" aria-selected="true">典藏册</button>
+        <button class="view-tab" id="viewTabHistory" type="button" role="tab" aria-selected="false">开包记录</button>
+      </div>
       <div class="binder-tabs" id="binderTabs"></div>
       <div class="binder-grid" id="binderGrid"></div>
-      <div class="binder-history">
-        <h3 class="binder-history-title">开包记录 · 保底进度</h3>
+      <div class="binder-history-view" id="binderHistoryView" hidden>
         <p class="binder-pity-line" id="binderPityLine"></p>
         <ul class="history-list" id="historyList"></ul>
       </div>
     </section>
   </div>
 
+  <!-- 详细介绍浮层：该卡全部文字，可滚动、绝不截断 -->
+  <div class="detail-sheet" id="detailSheet" hidden>
+    <div class="detail-backdrop" id="detailBackdrop"></div>
+    <section class="detail-panel" role="dialog" aria-modal="false" aria-labelledby="detailTitle">
+      <header class="detail-head">
+        <div class="detail-head-main">
+          <h3 class="detail-title" id="detailTitle">卡名</h3>
+          <p class="detail-meta" id="detailMeta"></p>
+        </div>
+        <button class="detail-close" id="detailClose" type="button" aria-label="关闭详细介绍">✕</button>
+      </header>
+      <div class="detail-body" id="detailBody"></div>
+    </section>
+  </div>
+
   <p class="sr-only" id="liveStatus" aria-live="polite"></p>
 
-  <script type="module" src="src/main.js?v=2"></script>
+  <script type="module" src="src/main.js?v=3"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri } from './cards-config.js?v=2';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=3';
 import { createSoundController } from './sound.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -21,18 +21,24 @@ const themeModeBtn = $('#themeModeBtn');
 const themeModeLabel = $('#themeModeLabel');
 const gestureHint = $('#gestureHint');
 const liveStatus = $('#liveStatus');
-const lightJet = $('#lightJet');
-const jetAnchor = $('#jetAnchor');
 const confettiCanvas = $('#confettiCanvas');
 const ctx2d = confettiCanvas.getContext('2d');
 
 const binderBtn = $('#binderBtn');
 const binderCountEl = $('#binderCount');
-const pityBadge = $('#pityBadge');
-const pityTextEl = $('#pityText');
-const pityPips = [...pityBadge.querySelectorAll('.pity-pip')];
+const statusLineEl = $('#statusLine');
 const luckBtn = $('#luckBtn');
-const luckLabel = $('#luckLabel');
+const luckBtnText = $('#luckBtnText');
+const detailBtn = $('#detailBtn');
+const detailSheet = $('#detailSheet');
+const detailBackdrop = $('#detailBackdrop');
+const detailCloseBtn = $('#detailClose');
+const detailTitle = $('#detailTitle');
+const detailMeta = $('#detailMeta');
+const detailBody = $('#detailBody');
+const viewTabAlbum = $('#viewTabAlbum');
+const viewTabHistory = $('#viewTabHistory');
+const binderHistoryView = $('#binderHistoryView');
 const pullBanner = $('#pullBanner');
 const bannerKicker = $('#bannerKicker');
 const bannerTitle = $('#bannerTitle');
@@ -214,13 +220,12 @@ function updateHud() {
   binderCountEl.textContent = `${kinds} / ${CARD_POOL.length}`;
   binderBtn.style.setProperty('--binder-pct', `${Math.round((kinds / CARD_POOL.length) * 100)}%`);
 
+  // 一行细状态条：当前包 · 库存 · 保底进度 · 图鉴计数（与动作按钮分离）
   const st = packSt();
   const ssrDue = st.sinceSSR >= 9;
-  pityTextEl.textContent = ssrDue ? '下一包必出 SSR+' : `SR ${st.sinceSR}/3 · SSR ${st.sinceSSR}/10`;
-  pityBadge.classList.toggle('pity-ready', ssrDue || st.sinceSR >= 2);
-  pityPips.forEach((pip, i) => pip.classList.toggle('active', i <= st.sinceSR));
-
-  luckLabel.textContent = `剩余 ${st.inv} 包`;
+  const pityTxt = ssrDue ? '下一包必出 SSR+' : `SR保底 ${st.sinceSR}/3 · SSR保底 ${st.sinceSSR}/10`;
+  statusLineEl.textContent = `${PACK_THEMES[currentPackIndex].name} · 库存 ${st.inv} 包 · ${pityTxt} · 图鉴 ${kinds}/${CARD_POOL.length}`;
+  statusLineEl.classList.toggle('due', ssrDue || st.sinceSR >= 2);
 
   const packCards = CARD_POOL.filter((c) => c.packId === currentPackId);
   const packOwned = packCards.filter((c) => (binderState.owned[c.id] || 0) > 0).length;
@@ -589,7 +594,6 @@ const tearState = {
   prevP: 0,
 };
 const squeezeSpring = new SpringValue(0, 0.3, 0.45);
-const jetGlowSpring = new SpringValue(0, 0.5);
 
 const pointer = {
   x: window.innerWidth / 2,
@@ -609,11 +613,9 @@ let didDragMove = false;
 let openedByKeyboard = false;
 let packFall = null;
 let stripFlight = null;
-let jetAnchorFrozen = { y: 0, rx: 0, ry: 0, rz: 0, sq: 0 };
 let cards = [];
 let zoomedCard = null;
 let showcaseCard = null;
-let confettiBits = [];
 let sparkParticles = [];
 let shockRings = [];
 let confettiDirty = false;
@@ -708,208 +710,7 @@ function updateTearClips(p) {
   }
 }
 
-/* ---------- 袋口 32 道矢量彩虹流光 ---------- */
-const RAINBOW_PALETTE = ['#ffd34d', '#ffb340', '#fff3b0', '#e63a46', '#ff7847', '#d98a06', '#ffe9a8']; // 金箔+红金（用户已批准，替代原彩虹）
-const RIBBON_COUNT = 32;
-const JET_ORIGIN_Y = 107.5;
-const JET_SPAN = 1500;
-const JET_TIP = 36;
-const JET_STEP = isCoarsePointer ? 3.5 : 2.5;
-
-let jetEdges = [];
-let jetRibbons = [];
-let jetMotes = [];
-let bandPaths = [];
-let seamPaths = [];
-let fadeStops = [];
-let jetReach = 0;
-let jetDrained = false;
-let jetStartY = 62.5;
-let jetRadius0 = 45;
-
-const lightenHex = (hex, ratio) =>
-  '#' +
-  [1, 3, 5]
-    .map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - ratio) + 255 * ratio).toString(16).padStart(2, '0'))
-    .join('');
-
-function initLightJet() {
-  const colorOffset = Math.floor(rand(0, 7));
-  const unit = packWidth / 100;
-  jetStartY = 62.5 + (((TEAR_MAX_Y - TEAR_BASE_Y) / 100) * packHeight) / unit;
-  jetRadius0 = JET_ORIGIN_Y - jetStartY;
-
-  jetEdges = Array.from({ length: RIBBON_COUNT + 1 }, (_, j) => {
-    const ox = 3 + (94 * j) / RIBBON_COUNT;
-    const x = 50 + ((ox - 50) * jetRadius0) / 45;
-    const angle = Math.atan2(x - 50, jetRadius0) + rand(-0.012, 0.012);
-    return { ox, x, ux: Math.sin(angle), uy: -Math.cos(angle), phase: j * 0.35 + rand(-0.1, 0.1), r: Math.hypot(x - 50, jetRadius0) };
-  });
-
-  jetRibbons = Array.from({ length: RIBBON_COUNT }, (_, j) => {
-    const r = (jetEdges[j].r + jetEdges[j + 1].r) / 2;
-    return {
-      midX: (jetEdges[j].ox + jetEdges[j + 1].ox) / 2,
-      gradX: (jetEdges[j].x + jetEdges[j + 1].x) / 2,
-      r,
-      maxLen: 0,
-      color: RAINBOW_PALETTE[(j + colorOffset) % 7],
-      active: false,
-      len: 0,
-      growth: new SpringValue(0, 0.4, prefersReducedMotion ? 0 : 0.3),
-    };
-  });
-
-  lightJet.innerHTML = `<defs>
-    <radialGradient id="jetMote"><stop offset=".2" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    ${jetRibbons
-      .map((b, j) => {
-        const ux = (jetEdges[j].ux + jetEdges[j + 1].ux) / 2;
-        const uy = (jetEdges[j].uy + jetEdges[j + 1].uy) / 2;
-        const hotDist = 26 + jetStartY - 62.5;
-        return `<linearGradient id="jb${j}" gradientUnits="userSpaceOnUse" x1="${b.gradX.toFixed(2)}" y1="${jetStartY}" x2="${(b.gradX + ux * hotDist).toFixed(2)}" y2="${(jetStartY + uy * hotDist).toFixed(2)}"><stop stop-color="${lightenHex(b.color, 0.7)}"/><stop offset="1" stop-color="${b.color}"/></linearGradient>`;
-      })
-      .join('')}
-    <radialGradient id="jetFadeGrad" gradientUnits="userSpaceOnUse" cx="50" cy="${jetStartY + jetRadius0}" r="${JET_SPAN}">
-      <stop stop-color="#fff" stop-opacity="0"/><stop stop-color="#fff"/><stop stop-color="#fff"/><stop stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <mask id="jetFadeMask" maskUnits="userSpaceOnUse"><rect fill="url(#jetFadeGrad)"/></mask>
-    <filter id="jetBloom" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="2.4"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <g${isCoarsePointer ? '' : ' filter="url(#jetBloom)"'}>
-    <g${isCoarsePointer ? '' : ' mask="url(#jetFadeMask)"'}>
-      ${jetRibbons.map((_, j) => `<path class="jet-band" fill="url(#jb${j})"/>`).join('')}
-      ${isCoarsePointer ? '' : `<g fill="none" stroke="#fff" stroke-opacity=".68" stroke-width=".4">${'<path class="jet-seam"/>'.repeat(RIBBON_COUNT + 1)}</g>`}
-      ${'<circle class="jet-spark" fill="url(#jetMote)"/>'.repeat(10)}
-    </g>
-  </g>`;
-
-  bandPaths = [...lightJet.querySelectorAll('.jet-band')];
-  seamPaths = [...lightJet.querySelectorAll('.jet-seam')];
-  fadeStops = [...lightJet.querySelectorAll('#jetFadeGrad stop')];
-  jetMotes = [...lightJet.querySelectorAll('.jet-spark')].map((el) => ({
-    el,
-    bandIdx: -1,
-    u: Math.random(),
-    v: rand(0.2, 0.8),
-    speed: rand(0.3, 0.5),
-    radius: rand(1.6, 3.0),
-  }));
-
-  fitLightJetBounds();
-}
-
-function fitLightJetBounds() {
-  const unit = packWidth / 100;
-  const topRoom = 2.5 + (window.innerHeight / 2 - packHeight * (0.5 - TEAR_BASE_Y / 100)) / unit;
-  const halfSpanW = Math.min(window.innerWidth / 2 / unit, topRoom * 1.2 + 60) + 20;
-  jetReach = prefersReducedMotion ? 45 + topRoom * 0.6 : (45 + topRoom) * Math.hypot(47 / 45, 1) + JET_TIP + 20;
-  for (const b of jetRibbons) b.maxLen = jetReach - b.r;
-
-  const bbox = { x: 50 - halfSpanW, y: 32.5 - topRoom, width: 2 * halfSpanW, height: topRoom + 60 };
-  for (const el of lightJet.querySelectorAll('#jetFadeMask, #jetFadeMask rect, #jetBloom')) {
-    for (const [k, val] of Object.entries(bbox)) el.setAttribute(k, val.toFixed(1));
-  }
-}
-
-function stepLightJet(dt) {
-  const animT = prefersReducedMotion ? 0 : clockSec;
-  const tipX = tearState.dir > 0 ? tearState.p.x * 100 : 100 - tearState.p.x * 100;
-  const sway = Math.sin(animT * 0.9) * 1.5;
-  const released = !prefersReducedMotion && (stageState === 'open' || stageState === 'spread');
-  const elapsed = clockSec - openedAtSec;
-  const unit = packWidth / 100;
-  const rzRad = (jetAnchorFrozen.rz * Math.PI) / 180;
-  const screenRoof = 60 + ((-window.innerHeight / 2 - jetAnchorFrozen.y) / Math.cos(rzRad) + packHeight * (0.5 - TEAR_BASE_Y / 100)) / unit;
-
-  const fullThrow = ((jetStartY + jetRadius0 - screenRoof) * jetRibbons[0].r) / jetRadius0 + JET_TIP + 20;
-  const farDist = released ? jetReach + (fullThrow - jetReach) * (1 - Math.pow(1 - Math.min(1, elapsed / 0.5), 2)) : jetReach;
-  const tailDist = jetRadius0 - 5 + (released ? (fullThrow + 21 - jetRadius0) * Math.pow(clamp((elapsed - 0.35) / 0.55, 0, 1), 2) : 0);
-  const waveCarry = released ? (45 * elapsed * elapsed) / (elapsed + 0.25) : 0;
-
-  for (const b of jetRibbons) {
-    if (stageState === 'idle' && tearState.p.x > 0 && (tearState.dir > 0 ? b.midX < tipX : b.midX > tipX)) {
-      b.active = true;
-    }
-    b.growth.to = b.active ? 1 : 0;
-    b.len = b.maxLen * Math.max(0, b.growth.x) + farDist - jetReach;
-  }
-
-  if (!isCoarsePointer) {
-    [tailDist - 16, tailDist, farDist - JET_TIP, farDist].forEach((val, idx) => {
-      fadeStops[idx]?.setAttribute('offset', clamp(Math.min(val, farDist) / JET_SPAN, 0, 1).toFixed(4));
-    });
-  }
-
-  const pointAlongEdge = (edgeIdx, dist) => {
-    const e = jetEdges[edgeIdx];
-    const k = Math.min(1, dist / 90);
-    const wave = (0.4 + 2 * k) * Math.sin(((dist - waveCarry) / 22 - animT * 1.4) * Math.PI * 2 + e.phase) + sway * k;
-    return [e.x + e.ux * dist - e.uy * wave, jetStartY + e.uy * dist + e.ux * wave];
-  };
-
-  const leadPad = isCoarsePointer ? 0 : 20;
-  const maxSide = window.innerWidth / 2 / unit + 14;
-  const snap = (n) => Math.round(n * 20) / 20;
-
-  const sampledEdges = jetEdges.map((e, j) => {
-    const stopLimit = Math.min((jetStartY - screenRoof) / -e.uy, (maxSide - Math.abs(e.x - 50)) / Math.abs(e.ux)) + 24;
-    const len = Math.min(Math.max(jetRibbons[j - 1]?.len || 0, jetRibbons[j]?.len || 0), stopLimit);
-    const iStart = Math.max(0, Math.floor((tailDist - leadPad - e.r) / JET_STEP));
-    const pts = [];
-    if (len > iStart * JET_STEP) {
-      for (let i = iStart; ; i++) {
-        const d = Math.min(i * JET_STEP, len);
-        const [px, py] = pointAlongEdge(j, d);
-        pts.push(`${snap(px)} ${snap(py)}`);
-        if (d >= len) break;
-      }
-    }
-    return { iStart, pts };
-  });
-
-  const slicePts = (edgeObj, len) => edgeObj.pts.slice(0, Math.max(0, Math.ceil(len / JET_STEP) - edgeObj.iStart + 1));
-
-  jetRibbons.forEach((b, j) => {
-    const leftPts = slicePts(sampledEdges[j], b.len);
-    const rightPts = slicePts(sampledEdges[j + 1], b.len);
-    bandPaths[j].setAttribute('d', leftPts.length > 1 && rightPts.length > 1 ? `M${leftPts.join('L')}L${rightPts.slice().reverse().join('L')}Z` : '');
-  });
-
-  seamPaths.forEach((el, j) => {
-    el.setAttribute('d', sampledEdges[j].pts.length > 1 ? `M${sampledEdges[j].pts.join('L')}` : '');
-  });
-
-  jetDrained = released && elapsed > 0.92;
-
-  const activeIndices = jetRibbons.flatMap((b, j) => (b.active ? [j] : []));
-  for (const m of jetMotes) {
-    if (!prefersReducedMotion) m.u += dt * m.speed;
-    if (m.u > 1 || !jetRibbons[m.bandIdx]?.active) {
-      if (m.u > 1) m.u -= 1;
-      if (!activeIndices.length) {
-        m.el.setAttribute('opacity', '0');
-        continue;
-      }
-      m.bandIdx = activeIndices[Math.floor(rand(0, activeIndices.length))];
-    }
-    const len = jetRibbons[m.bandIdx].len;
-    const d0 = Math.max(0, tailDist - jetEdges[m.bandIdx].r);
-    const dist = d0 + m.u * (len - d0);
-    const [x1, y1] = pointAlongEdge(m.bandIdx, dist);
-    const [x2, y2] = pointAlongEdge(m.bandIdx + 1, dist);
-    m.el.setAttribute('cx', (x1 + (x2 - x1) * m.v).toFixed(2));
-    m.el.setAttribute('cy', (y1 + (y2 - y1) * m.v).toFixed(2));
-    m.el.setAttribute('r', (m.radius * (0.6 + m.u * 0.7)).toFixed(2));
-    m.el.setAttribute('opacity', (Math.sin(Math.PI * m.u) * Math.min(1, len / 20)).toFixed(2));
-  }
-}
-
 /* ---------- Canvas 2D 纸屑、撕口火花与翻牌冲击波 ---------- */
-const CONFETTI_SHAPES = [new Path2D(), new Path2D(), new Path2D('M0-6 1.3-1.3 6 0 1.3 1.3 0 6-1.3 1.3-6 0-1.3-1.3Z')];
-CONFETTI_SHAPES[0].arc(0, 0, 4.4, 0, Math.PI * 2);
-CONFETTI_SHAPES[1].roundRect(-3.4, -6, 6.8, 12, 2);
-
 const STAR_SPARK_PATH = new Path2D('M0-7 1.4-1.4 7 0 1.4 1.4 0 7-1.4 1.4-7 0-1.4-1.4Z');
 
 function stageToScreen(x, y, z = 0) {
@@ -919,17 +720,6 @@ function stageToScreen(x, y, z = 0) {
     window.innerHeight * 0.4 + (window.innerHeight * 0.1 + y) * persp,
     persp,
   ];
-}
-
-function preloadConfettiPool(isGodPack = false) {
-  confettiBits = [];
-  const count = isCoarsePointer ? 120 : isGodPack ? 260 : 210;
-  const colors = isGodPack
-    ? ['#ffd454', '#fff4b8', '#ffb340', '#ff7847', '#e63a46', '#ffffff']
-    : [...RAINBOW_PALETTE, '#ffffff'];
-  for (let i = 0; i < count; i++) {
-    confettiBits.push({ shapeIdx: i % 3, color: colors[i % colors.length] });
-  }
 }
 
 function packLocalToStage(lx, ly, lz) {
@@ -944,34 +734,6 @@ function packLocalToStage(lx, ly, lz) {
   const x2 = x1 * cy + lz * sy;
   const z2 = -x1 * sy + lz * cy;
   return [x2 + packPose.x.x, y1 * cx - z2 * sx + packPose.y.x + (packFall ? packFall.y : 0), y1 * sx + z2 * cx];
-}
-
-function launchConfetti() {
-  confettiBits.forEach((bit, i) => {
-    if (bit.age !== undefined) return;
-    const lx = rand(6, 94);
-    const termVel = 260 + 400 * Math.pow(Math.random(), 1.5);
-    Object.assign(bit, {
-      insidePouch: true,
-      lx,
-      ly: tearYAt(lx) + rand(1, 16),
-      lz: rand(4.5, 7.0),
-      upSpeed: rand(900, 2550),
-      spreadAngle: ((lx - 50) / 50 + rand(-0.5, 0.5)) * clamp(window.innerWidth / 1000, 0.5, 1),
-      burstSpeed: rand(520, 2650),
-      rot: rand(0, 360),
-      spin: rand(-700, 700),
-      dragCoeff: 2600 / (termVel * termVel),
-      flutterAmp: rand(900, 2500),
-      driftX: Math.sign(lx - 50) * rand(-180, 880),
-      scale: rand(0.9, 1.85),
-      phase: rand(0, Math.PI * 2),
-      age: i < 48 ? 0 : -rand(0, 0.22),
-      x: 0,
-      y: 0,
-      z: 0,
-    });
-  });
 }
 
 function emitScreenSparks(sx, sy, { count = 12, colors = ['#ffffff'], speedMin = 120, speedMax = 420, gravity = 680, lifeMin = 0.28, lifeMax = 0.62, scaleMin = 0.55, scaleMax = 1.25 } = {}) {
@@ -1005,12 +767,12 @@ function spawnFlipBurst(cardObj) {
   const baseRadius = packWidth * 0.34 * persp;
 
   if (rarity === 'secret') {
-    ['#ff5cd6', '#ffd454', '#5ce6ff'].forEach((col, i) => {
+    ['#ffd454', '#e63a46', '#ffb340'].forEach((col, i) => {
       shockRings.push({ x: sx, y: sy, r0: baseRadius * 0.35, r1: baseRadius * (2.5 + i * 0.45), age: -i * 0.055, life: 0.58, color: col, width: 4.5 - i * 0.8 });
     });
     emitScreenSparks(sx, sy, {
       count: isCoarsePointer ? 34 : 58,
-      colors: ['#ffd454', '#ff66dc', '#5ce6ff', '#ffffff', '#a98cff'],
+      colors: ['#ffd454', '#fff3c4', '#ffb340', '#ff8a5c', '#ffffff'],
       speedMin: 180,
       speedMax: 660,
       gravity: 520,
@@ -1035,7 +797,7 @@ function spawnFlipBurst(cardObj) {
       scaleMax: 1.45,
     });
   } else {
-    const col = meta.shockColor || '#5ce6ff';
+    const col = meta.shockColor || '#c9ced6';
     shockRings.push({ x: sx, y: sy, r0: baseRadius * 0.35, r1: baseRadius * 1.75, age: 0, life: 0.42, color: col, width: 3 });
     emitScreenSparks(sx, sy, {
       count: rarity === 'holo' ? 24 : 15,
@@ -1063,10 +825,10 @@ function triggerStageImpact(rarity) {
 /* ---------- 摇一摇验包（拆封前透视最高稀有度气息） ---------- */
 const PEEK_RARITY_NAMES = {
   common: '常规卡包',
-  rare: '稀有微光',
-  holo: '全息虹彩',
-  ultra: '超稀有金光',
-  secret: '秘藏幻彩神迹',
+  rare: '银光微澜',
+  holo: '冷金闪光',
+  ultra: '玫瑰金光',
+  secret: '赤金神迹',
 };
 
 function shakePackPeek() {
@@ -1126,22 +888,12 @@ const smoothStep = (a, b, x) => {
 };
 
 function buildCardBackMarkup() {
+  // A股专属卡背（cards-config.cardBackSVG）：玑镂玫瑰花结 + K线烛台徽记 + 双线菱格框，无文字
   return (
     `<div class="card-back" aria-hidden="true">` +
-    `<svg class="card-back-guilloche" viewBox="0 0 200 280" aria-hidden="true">` +
-    `<rect x="14" y="14" width="172" height="252" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="0.9"/>` +
-    `<rect x="20" y="20" width="160" height="240" rx="7" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.65" stroke-dasharray="2.5 3"/>` +
-    `<path d="M14 34 L34 14 M166 14 L186 34 M14 246 L34 266 M166 266 L186 246" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="0.85"/>` +
-    `<circle cx="100" cy="132" r="64" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="0.7"/>` +
-    `<circle cx="100" cy="132" r="53" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="0.8" stroke-dasharray="2 3.5"/>` +
-    `<ellipse cx="100" cy="132" rx="62" ry="25" transform="rotate(-32 100 132)" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="0.75"/>` +
-    `<ellipse cx="100" cy="132" rx="62" ry="25" transform="rotate(32 100 132)" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="0.75"/>` +
-    `<path d="M100 62 L110 122 L170 132 L110 142 L100 202 L90 142 L30 132 L90 122 Z" fill="currentColor" fill-opacity="0.07" stroke="currentColor" stroke-opacity="0.36" stroke-width="0.85"/>` +
-    `<path d="M100 84 L106 126 L148 132 L106 138 L100 180 L94 138 L52 132 L94 126 Z" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="0.7"/>` +
-    `</svg>` +
-    `<div class="card-back-crest"><span class="card-back-gem">◆</span></div>` +
-    `<span class="card-back-top">A股风云录 · A-SHARE ARCHIVE</span>` +
-    `<span class="card-back-sub">典藏卡 · 典藏娱乐 · 不构成投资建议</span>` +
+    cardBackSVG() +
+    `<i class="foil-glare"></i>` +
+    `<i class="foil-clearcoat"></i>` +
     `</div>`
   );
 }
@@ -1153,25 +905,31 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
   const newHtml = showNew ? `<span class="new-badge">NEW</span>` : `<span class="new-badge" hidden>NEW</span>`;
 
   if (cardDef.windowArt) {
+    // 版式（设计简报）：标题行（卡名+代码）→ 画窗 → 英雄数字半骑画窗右下 → 数据区（主行+副行）→ 底部收藏条
+    const seriesName = (cardDef.packName || '').replace(/包$/, '');
     return (
       edges +
       back +
       `<div class="card-face">${newHtml}${stampHtml}` +
       `<i class="card-inner-bevel"></i>` +
+      `<div class="card-title-row">` +
+      `<b class="card-title">${cardDef.name}</b>` +
+      (cardDef.code ? `<span class="card-code">${cardDef.code}</span>` : '') +
+      (cardDef.tag ? `<span class="card-tag">${cardDef.tag}</span>` : '') +
+      `</div>` +
       `<div class="art-window"><img class="art-img fit-${cardDef.artFit}" src="${cardDef.fullArtImage}" alt="${cardDef.name}"><i class="art-vignette"></i><i class="art-floor-shadow"></i></div>` +
+      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.hero}</div>` : '') +
       (cardDef.rarity === 'holo' ? `<i class="foil-reverse"></i>` : '') +
       `<i class="foil-holo"></i>` +
       `<i class="foil-glare"></i>` +
       `<div class="card-plaque">` +
-      `<div class="card-head-row">` +
-      `<b class="card-title">${cardDef.name}</b>` +
-      `<span class="card-tag">${cardDef.tag}</span>` +
+      (cardDef.faceMain ? `<p class="card-face-main">${cardDef.faceMain}</p>` : '') +
+      (cardDef.faceSub ? `<p class="card-face-sub">${cardDef.faceSub}</p>` : '') +
       `</div>` +
-      `<p class="card-trait">${cardDef.trait || ''}</p>` +
-      `<div class="card-foot-row">` +
-      `<span class="card-serial">NO. ${cardDef.serial}</span>` +
-      `<span class="card-rarity"><i class="rarity-gems">${cardDef.rarityMark}</i> ${cardDef.rarityLabel}</span>` +
-      `</div>` +
+      `<div class="card-collect-row">` +
+      `<span class="cc-no">NO. ${cardDef.serial}</span>` +
+      `<span class="cc-series">A股风云录 · ${seriesName}</span>` +
+      `<span class="cc-rarity"><i class="rarity-gems">${cardDef.rarityMark}</i>${cardDef.rarityLabel}</span>` +
       `</div>` +
       `<i class="foil-clearcoat"></i>` +
       `</div>`
@@ -1358,7 +1116,7 @@ function spawnPackCards() {
     const { def, foilVariant } = entry;
     const meta = RARITY_META[def.rarity];
     const el = document.createElement('div');
-    el.className = `card rarity-${def.rarity} unrevealed${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+    el.className = `card rarity-${def.rarity} kind-${def.kind || 'misc'} unrevealed${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
     el.style.setProperty('--card-frame-bg', def.frameBg);
     el.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
     el.style.setProperty('--card-edge-color', def.edgeColor);
@@ -1568,7 +1326,7 @@ function spawnShowcaseCard(def, foilLabel = null) {
   dismissShowcaseCard();
   const foilVariant = FOIL_VARIANTS.find((f) => f.label === foilLabel) || null;
   const el = document.createElement('div');
-  el.className = `card rarity-${def.rarity} settled revealed front-visible${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+  el.className = `card rarity-${def.rarity} kind-${def.kind || 'misc'} settled revealed front-visible${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
   el.style.setProperty('--card-frame-bg', def.frameBg);
   el.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
   el.style.setProperty('--card-edge-color', def.edgeColor);
@@ -1665,6 +1423,7 @@ function renderBinderGrid() {
 
 function openBinder() {
   sound.call('click');
+  setBinderView('album');
   renderBinderGrid();
   binderModal.hidden = false;
   if (pack3d) pack3d.setActive(false);
@@ -1714,15 +1473,15 @@ binderGrid.addEventListener('click', (e) => {
   }
 });
 
-/* ---------- 领包：每次 +3 包（试玩版不设冷却） ---------- */
+/* ---------- 领包：每次 +2 包（试玩版不设冷却） ---------- */
 luckBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   sound.call('click');
   packSt().inv += 2;
   saveBinderState();
   updateHud();
-  luckLabel.textContent = `已领 +2 · 剩余 ${packSt().inv} 包`;
-  setTimeout(updateHud, 1400);
+  luckBtnText.textContent = '已领 +2 ✓';
+  setTimeout(() => { luckBtnText.textContent = '领包 +2'; }, 1400);
   if (stageState === 'empty') enterFreshPack();
   liveStatus.textContent = `已领取 2 包，当前「${PACK_THEMES[currentPackIndex].name}」库存 ${packSt().inv} 包。`;
 });
@@ -1744,7 +1503,6 @@ function enterFreshPack() {
     for (const c of cards) c.el.remove();
     cards = [];
     pack.style.visibility = 'hidden';
-    jetAnchor.style.visibility = 'hidden';
     grabZone.disabled = true;
     shakeBtn.hidden = true;
     openBtn.hidden = true;
@@ -1771,7 +1529,10 @@ function enterFreshPack() {
   pack.style.setProperty('--pack-shadow', currentTheme.shadow);
   pack.style.setProperty('--pack-pattern', patternDataUri(currentTheme.pattern));
   updatePackFace();
-  if (pack3d) pack3d.setTheme(currentTheme, PACK_BRAND);
+  if (pack3d) {
+    pack3d.setTheme(currentTheme, PACK_BRAND);
+    syncPackTex();
+  }
   randomizeFoilShading(pack.style);
   generateTearLine();
   syncPackGodVisual();
@@ -1797,15 +1558,11 @@ function enterFreshPack() {
 
   tearFlap.className = 'tear-flap';
   tearFlap.style.transform = '';
-  lightJet.style.cssText = '';
   pack.style.visibility = '';
-  jetAnchor.style.visibility = '';
   pack.classList.remove('tearing', 'wincing', 'tugging');
   scene.classList.remove('flat');
 
-  initLightJet();
   if (!prefersReducedMotion) {
-    preloadConfettiPool(currentPackRoll.isGodPack);
     sound.call('packArrive');
   }
 
@@ -1817,7 +1574,7 @@ function enterFreshPack() {
   tearState.prevP = 0;
   tearState.dir = 1;
 
-  for (const s of [tearState.p, tearState.zAngle, tearState.xAngle, squeezeSpring, jetGlowSpring, ...Object.values(packPose)]) {
+  for (const s of [tearState.p, tearState.zAngle, tearState.xAngle, squeezeSpring, ...Object.values(packPose)]) {
     s.x = s.to = s.v = 0;
   }
   for (const s of Object.values(packPose)) s.configure(0.7, 0.28);
@@ -1898,7 +1655,6 @@ function triggerPackBurst() {
 
   if (prefersReducedMotion) {
     pack.style.visibility = 'hidden';
-    jetAnchor.style.visibility = 'hidden';
     tearFlap.className = 'tear-flap';
   } else {
     stripFlight = {
@@ -1913,7 +1669,6 @@ function triggerPackBurst() {
     };
     packPose.y.v += 320;
     packPose.rz.v -= tearState.dir * 40;
-    launchConfetti();
 
     const [mx, my] = stageToScreen(packPose.x.x, packPose.y.x - packHeight * 0.34, 20);
     shockRings.push(
@@ -2118,7 +1873,6 @@ window.addEventListener('blur', (e) => {
 window.addEventListener('resize', () => {
   if (!window.innerWidth || !window.innerHeight) return;
   measureStage();
-  fitLightJetBounds();
   if (stageState === 'idle' && tearState.p.x > 0) {
     updateTearClips(Math.min(1, tearState.p.x));
   }
@@ -2129,6 +1883,10 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!detailSheet.hidden) {
+      closeDetail();
+      return;
+    }
     if (!binderModal.hidden) {
       closeBinder();
       return;
@@ -2239,7 +1997,7 @@ packDots.addEventListener('click', (e) => {
 // 舞台空白处左右滑动换包（不与卡包拖拽/撕封冲突：目标为舞台背景时才跟踪）
 let swipeTrack = null;
 stageEl.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('#pack, .console-dock, .binder-modal, .nb-pack, .swipe-arrow, .pack-info, .top-bar, .showcase-bar, .dock-btn, .again-btn, .flip-all-btn')) {
+  if (e.target.closest('#pack, .console-dock, .binder-modal, .nb-pack, .swipe-arrow, .pack-info, .top-bar, .showcase-bar, .dock-btn, .book-btn, .status-strip, .spread-bar, .detail-sheet')) {
     swipeTrack = null;
     return;
   }
@@ -2299,7 +2057,7 @@ function currentPoseFor3D() {
 async function initPack3D() {
   if (pack3d || pack3dFailed) return;
   try {
-    const mod = await import('./pack3d.js?v=2');
+    const mod = await import('./pack3d.js?v=3');
     pack3d = await mod.createPack3D($('#pack3dCanvas'), {
       getPose: currentPoseFor3D,
       onPerfFail: () => {
@@ -2312,6 +2070,7 @@ async function initPack3D() {
       return;
     }
     if (currentTheme) pack3d.setTheme(currentTheme, PACK_BRAND);
+    syncPackTex();
     if (pack3dWanted) {
       pack.classList.add('pack-3d-on');
       pack3d.setActive(true);
@@ -2328,6 +2087,7 @@ function activate3D() {
     return;
   }
   pack3d.setTheme(currentTheme, PACK_BRAND);
+  syncPackTex();
   pack.classList.add('pack-3d-on');
   pack3d.setActive(true);
 }
@@ -2336,6 +2096,18 @@ function swapTo2D() {
   pack3dWanted = false;
   pack.classList.remove('pack-3d-on');
   if (pack3d) pack3d.setActive(false);
+}
+
+/* 撕封衔接：2D 撕封包的包面直接使用 3D 包的同一张 Canvas 包装贴图（正/背各一张） */
+function syncPackTex() {
+  if (!pack3d || !currentTheme) return;
+  try {
+    const front = pack3d.getFrontURL(currentTheme, PACK_BRAND);
+    const back = pack3d.getBackURL(currentTheme, PACK_BRAND);
+    if (front) pack.style.setProperty('--pack-tex', `url("${front}")`);
+    if (back) pack.style.setProperty('--pack-tex-back', `url("${back}")`);
+    if (front || back) pack.classList.add('tex-on');
+  } catch { /* 贴图导出失败则保留 DOM 印刷层兜底 */ }
 }
 
 /* ---------- 陀螺仪检视（权限请求必须挂在用户手势上；无陀螺仪回退指针） ---------- */
@@ -2395,9 +2167,9 @@ function saveCardPng(def) {
   const H = 1050;
   const tier = {
     secret: ['#7a5205', '#241a02', '#ffd454'],
-    ultra: ['#43197a', '#170b30', '#c39bff'],
-    holo: ['#0b4a63', '#071a26', '#4fd8ff'],
-    rare: ['#322d78', '#100f30', '#9d92ff'],
+    ultra: ['#5a2e22', '#1d0f0c', '#e8b49c'],
+    holo: ['#54430f', '#171106', '#e3c878'],
+    rare: ['#3a3e45', '#141518', '#ccd2dc'],
     common: ['#3a3e45', '#141518', '#ccd2dc'],
   }[def.rarity] || ['#3a3e45', '#141518', '#ccd2dc'];
   const art = def.artSvg.replace(
@@ -2405,14 +2177,15 @@ function saveCardPng(def) {
     `<svg x="45" y="66" width="660" height="472" preserveAspectRatio="xMidYMid ${def.artFit === 'cover' ? 'slice' : 'meet'}" `
   );
   const nameFs = def.name.length > 5 ? 56 : 68;
-  const traitLines = wrapChars(def.trait || '', 16, 2);
+  // 保存图只带核心字段（卡面同款），长介绍走检视页「详细介绍」浮层
+  const traitLines = wrapChars([def.hero, def.faceMain, def.faceSub].filter(Boolean).join(' · '), 17, 2);
   const detailLines = [];
-  for (const [k, v] of def.detailLines || []) {
-    for (const ln of wrapChars(`${k}：${v}`, 27, 2)) {
+  for (const [k, v] of (def.detailLines || []).slice(0, 4)) {
+    for (const ln of wrapChars(`${k}：${v}`, 27, 1)) {
       detailLines.push(ln);
-      if (detailLines.length >= 8) break;
+      if (detailLines.length >= 4) break;
     }
-    if (detailLines.length >= 8) break;
+    if (detailLines.length >= 4) break;
   }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
@@ -2425,7 +2198,8 @@ function saveCardPng(def) {
     `<rect x="41" y="62" width="668" height="480" rx="14" fill="#0b0d12"/>` +
     art +
     `<rect x="41" y="62" width="668" height="480" rx="14" fill="none" stroke="${tier[2]}" stroke-opacity="0.7" stroke-width="2"/>` +
-    `<text x="48" y="628" font-family="sans-serif" font-size="${nameFs}" font-weight="800" fill="#ffffff">${xmlEsc(def.name)}</text>` +
+    `<text x="48" y="628" font-family="'Noto Serif SC','Songti SC',serif" font-size="${nameFs}" font-weight="900" fill="#ffffff">${xmlEsc(def.name)}</text>` +
+    (def.code ? `<text x="48" y="664" font-family="ui-monospace,Menlo,monospace" font-size="25" fill="#ffffff" fill-opacity="0.66">${xmlEsc(def.code)}</text>` : '') +
     `<text x="${W - 48}" y="622" text-anchor="end" font-family="sans-serif" font-size="26" fill="${tier[2]}">${xmlEsc(def.tag)}</text>` +
     traitLines.map((ln, i) => `<text x="48" y="${676 + i * 38}" font-family="sans-serif" font-size="27" fill="#ffffff" fill-opacity="0.82">${xmlEsc(ln)}</text>`).join('') +
     `<line x1="48" y1="756" x2="${W - 48}" y2="756" stroke="#ffffff" stroke-opacity="0.25"/>` +
@@ -2471,9 +2245,72 @@ saveCardBtn.addEventListener('click', (e) => {
 closeShowcaseBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   sound.call('click');
+  closeDetail();
   dismissShowcaseCard();
   zoomedCard = null;
 });
+
+/* ---------- 详细介绍浮层（检视页右上按钮开启；全部文字滚动展示、绝不截断） ---------- */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}
+function openDetail(def) {
+  if (!def) return;
+  detailTitle.textContent = def.name;
+  detailMeta.textContent =
+    `${def.packName} · ${def.rarityLabel}${def.code ? ` · ${def.code}` : ''} · NO. ${def.serial}`;
+  detailBody.innerHTML = (def.detailLines || [])
+    .map(([k, v]) => `<div class="detail-row"><dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`)
+    .join('');
+  detailBody.scrollTop = 0;
+  detailSheet.hidden = false;
+  requestAnimationFrame(() => detailSheet.classList.add('open'));
+}
+function closeDetail() {
+  if (detailSheet.hidden) return;
+  detailSheet.classList.remove('open');
+  detailSheet.hidden = true;
+}
+detailBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.call('click');
+  if (saveTargetDef) openDetail(saveTargetDef);
+});
+detailSheet.addEventListener('click', (e) => e.stopPropagation());
+detailBackdrop.addEventListener('click', closeDetail);
+detailCloseBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.call('click');
+  closeDetail();
+});
+
+/* ---------- 典藏册双视图：卡册 / 开包记录（记录移出册子网格，独立页签） ---------- */
+let binderView = 'album';
+function setBinderView(view) {
+  binderView = view;
+  const isAlbum = view === 'album';
+  viewTabAlbum.classList.toggle('on', isAlbum);
+  viewTabHistory.classList.toggle('on', !isAlbum);
+  viewTabAlbum.setAttribute('aria-selected', String(isAlbum));
+  viewTabHistory.setAttribute('aria-selected', String(!isAlbum));
+  binderTabs.hidden = !isAlbum;
+  binderGrid.hidden = !isAlbum;
+  binderHistoryView.hidden = isAlbum;
+  if (!isAlbum) renderHistory();
+}
+viewTabAlbum.addEventListener('click', () => { sound.call('click'); setBinderView('album'); });
+viewTabHistory.addEventListener('click', () => { sound.call('click'); setBinderView('history'); });
+
+/* ---------- 底部 chrome 状态机：展示/检视时面板退隐，把画面让给卡 ---------- */
+let lastUiState = '';
+function syncUiState() {
+  const ui = showcaseCard || zoomedCard ? 'inspect' : stageState;
+  if (ui !== lastUiState) {
+    lastUiState = ui;
+    document.body.dataset.ui = ui;
+  }
+  if (!showcaseCard && !zoomedCard && !detailSheet.hidden) closeDetail();
+}
 
 /* ---------- 主渲染循环 ---------- */
 function tick(nowMs) {
@@ -2532,8 +2369,6 @@ function tick(nowMs) {
     tearState.zAngle,
     tearState.xAngle,
     squeezeSpring,
-    jetGlowSpring,
-    ...jetRibbons.map((r) => r.growth),
     ...cards.flatMap((c) => [...Object.values(c.pose), c.flip]),
     ...(showcaseCard ? Object.values(showcaseCard.pose) : []),
   ];
@@ -2556,7 +2391,6 @@ function tick(nowMs) {
       packPose.y.v += dp * 410;
       tearState.zAngle.v += dp * 290;
       squeezeSpring.v += dp * 19;
-      for (const b of jetRibbons) if (b.active) b.growth.v += dp * 6;
 
       // 沿撕裂尖端实时迸射铝箔金属与虹彩火花
       sparkCarry += dp * 46;
@@ -2591,16 +2425,6 @@ function tick(nowMs) {
     if (p > 0.985 && tearState.p.to >= 1) {
       triggerPackBurst();
     }
-  }
-
-  // 彩虹光流步进
-  jetGlowSpring.to =
-    (stageState === 'idle' && tearState.p.x > 0) || ((stageState === 'open' || stageState === 'spread') && !prefersReducedMotion && !jetDrained)
-      ? 1
-      : 0;
-  if (jetGlowSpring.x > 0.003 || jetGlowSpring.to) {
-    lightJet.style.opacity = jetGlowSpring.x.toFixed(3);
-    stepLightJet(dt);
   }
 
   // 撕断封口条抛物线飞走
@@ -2639,27 +2463,11 @@ function tick(nowMs) {
       pack.style.setProperty('--glint-op', clamp(0.8 - packPose.ry.x * 0.012, 0.45, 1).toFixed(2));
       pack.style.setProperty('--shine-pos', clamp(50 + packPose.ry.x * 1.2, 20, 80).toFixed(1));
       pack.style.setProperty('--shine-op', clamp(0.85 + packPose.rx.x * 0.015, 0.5, 1).toFixed(2));
-      pack.style.setProperty('--hue-shift', clamp(packPose.ry.x * 1.2 + packPose.rx.x * 0.8, -22, 22).toFixed(1));
       for (const pEl of packPupils) {
         pEl.style.transform = `translate(${pupilOffset.x.x}px, ${pupilOffset.y.x}px)`;
       }
     }
     if (fallY > window.innerHeight) pack.style.visibility = 'hidden';
-  }
-
-  if (!packFall) {
-    jetAnchorFrozen = { y: packPose.y.x, rx: packPose.rx.x, ry: packPose.ry.x, rz: packPose.rz.x, sq: squeezeSpring.x };
-    jetAnchor.style.transform = pack.style.transform;
-  } else if (Math.abs(jetAnchorFrozen.rz) + Math.abs(jetAnchorFrozen.rx) + Math.abs(jetAnchorFrozen.sq) > 0.01) {
-    const decay = Math.exp(-dt / 0.05);
-    jetAnchorFrozen.rz *= decay;
-    jetAnchorFrozen.rx *= decay;
-    jetAnchorFrozen.ry *= decay;
-    jetAnchorFrozen.sq *= decay;
-    jetAnchor.style.transform =
-      `translate3d(${packPose.x.x}px, ${jetAnchorFrozen.y}px, 0) ` +
-      `rotateX(${jetAnchorFrozen.rx}deg) rotateY(${jetAnchorFrozen.ry}deg) rotateZ(${jetAnchorFrozen.rz}deg) ` +
-      `scale3d(${1 + 0.03 * jetAnchorFrozen.sq}, ${1 - 0.06 * jetAnchorFrozen.sq}, 1)`;
   }
 
   groundShadow.style.transform = `translate3d(${packPose.x.x}px, ${packHeight / 2 + 26}px, 0) scale(${1 - packPose.y.x / 300})`;
@@ -2800,6 +2608,10 @@ function tick(nowMs) {
       c.faceEl.style.setProperty('--px', (50 + nx * 50).toFixed(1));
       c.faceEl.style.setProperty('--py', (50 - ny * 50).toFixed(1));
       c.faceEl.style.setProperty('--hyp', Math.min(1, Math.hypot(nx, ny)).toFixed(3));
+      // 卡背 glare 读卡根节点的同名变量（正反面共用一套光）
+      c.el.style.setProperty('--px', (50 + nx * 50).toFixed(1));
+      c.el.style.setProperty('--py', (50 - ny * 50).toFixed(1));
+      c.el.style.setProperty('--hyp', Math.min(1, Math.hypot(nx, ny)).toFixed(3));
     }
   }
 
@@ -2817,12 +2629,16 @@ function tick(nowMs) {
     showcaseCard.faceEl.style.setProperty('--px', (50 + nx * 50).toFixed(1));
     showcaseCard.faceEl.style.setProperty('--py', (50 - ny * 50).toFixed(1));
     showcaseCard.faceEl.style.setProperty('--hyp', Math.min(1, Math.hypot(nx, ny)).toFixed(3));
+    showcaseCard.el.style.setProperty('--px', (50 + nx * 50).toFixed(1));
+    showcaseCard.el.style.setProperty('--py', (50 - ny * 50).toFixed(1));
+    showcaseCard.el.style.setProperty('--hyp', Math.min(1, Math.hypot(nx, ny)).toFixed(3));
   }
 
-  // 检视工具条：有检视/放大卡时出现（保存卡图 / 收起）
+  // 检视工具簇：有检视/放大卡时出现（详细介绍 / 保存卡图 / 收起，右上浮置）
   const sbTarget = showcaseCard || zoomedCard;
   saveTargetDef = sbTarget ? sbTarget.def : null;
   showcaseBar.hidden = !sbTarget;
+  syncUiState();
 
   if (stageState === 'open' && orbitStartedAt && clockSec > orbitStartedAt + (prefersReducedMotion ? 0.1 : ORBIT_DURATION + 0.22)) {
     stageState = 'spread';
@@ -2888,52 +2704,6 @@ function tick(nowMs) {
       return true;
     });
   }
-
-  // 3. 3D 翻滚彩纸屑
-  confettiBits = confettiBits.filter((b) => {
-    if (b.age === undefined || (b.age += dt) < 0) return true;
-    if (b.insidePouch) {
-      b.ly -= (b.upSpeed * dt / packHeight) * 100;
-      b.rot += b.spin * dt;
-      if (b.ly > tearYAt(b.lx)) return true;
-      [b.x, b.y, b.z] = packLocalToStage(b.lx, b.ly, b.lz);
-      b.insidePouch = false;
-      b.age = 0;
-      b.rot0 = b.rot;
-      b.vx = Math.sin(b.spreadAngle) * b.burstSpeed;
-      b.vy = -Math.cos(b.spreadAngle) * b.burstSpeed;
-      b.vz = rand(0, 160);
-    }
-
-    b.z += b.vz * dt;
-    b.vy += 2600 * dt;
-    b.vx += (Math.sin(b.phase) * b.flutterAmp + b.driftX) * dt;
-
-    const speed = Math.hypot(b.vx, b.vy);
-    const dragFactor = 1 / (1 + b.dragCoeff * Math.min(1, 0.06 + b.age / 0.45) * speed * dt);
-    const tumbleRate = 0.35 + speed / 800;
-
-    b.vx *= dragFactor;
-    b.vy *= dragFactor;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    b.rot += b.spin * tumbleRate * dt;
-    b.phase += 7 * tumbleRate * dt;
-
-    if (b.y >= window.innerHeight / 2 + 40) return false;
-
-    const persp = 1400 / (1400 - b.z);
-    const k = dpr * persp * b.scale;
-    const cr = Math.cos(b.rot * deg);
-    const sr = Math.sin(b.rot * deg);
-    const foreshorten = Math.cos((b.rot - b.rot0) * 0.7 * deg);
-
-    ctx2d.setTransform(k * cr, k * sr, -k * sr * foreshorten, k * cr * foreshorten, (originX + b.x * persp) * dpr, (originY + (window.innerHeight * 0.1 + b.y) * persp) * dpr);
-    ctx2d.fillStyle = b.color;
-    ctx2d.fill(CONFETTI_SHAPES[b.shapeIdx]);
-    confettiDirty = true;
-    return true;
-  });
 
   requestAnimationFrame(tick);
 }
