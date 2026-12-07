@@ -93,8 +93,8 @@ function pointInPoly(pt, poly){
 
 /* ---------- 夜景样式（Protomaps Basemap schema） ---------- */
 function nightStyle(tilesUrl){
-  const roadCore = (kinds, color, width, opacity) => ({
-    type: "line", source: "pm", "source-layer": "roads",
+  const roadCore = (id, kinds, color, width, opacity) => ({
+    id, type: "line", source: "pm", "source-layer": "roads",
     filter: ["all", ["in", ["get", "kind"], ["literal", kinds]],
       ["!", ["to-boolean", ["get", "is_tunnel"]]]],
     layout: { "line-cap": "round", "line-join": "round" },
@@ -138,11 +138,11 @@ function nightStyle(tilesUrl){
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "#04070d",
           "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 11, 1.6, 16, 15] } },
-      roadCore(["path"], "#26303f", [13, .5, 17, 2.4], .8),
-      roadCore(["minor_road"], "#39424f", [11, .8, 16, 7]),
-      roadCore(["medium_road"], "#4a505c", [10, 1, 16, 10]),
-      roadCore(["major_road"], "#6a6250", [9, 1.2, 16, 13]),
-      roadCore(["highway"], "#8a744a", [8, 1.6, 16, 17]),
+      roadCore("roads-path", ["path"], "#26303f", [13, .5, 17, 2.4], .8),
+      roadCore("roads-minor", ["minor_road"], "#39424f", [11, .8, 16, 7]),
+      roadCore("roads-medium", ["medium_road"], "#4a505c", [10, 1, 16, 10]),
+      roadCore("roads-major", ["major_road"], "#6a6250", [9, 1.2, 16, 13]),
+      roadCore("roads-highway", ["highway"], "#8a744a", [8, 1.6, 16, 17]),
       /* 全城建筑挤出：瓦片真实 height 优先，缺失给保守缺省 */
       { id: "buildings-3d", type: "fill-extrusion", source: "pm",
         "source-layer": "buildings", minzoom: 12,
