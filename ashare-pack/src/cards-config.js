@@ -1,0 +1,376 @@
+// A股风云录 · prism 骨架适配层
+// 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
+// 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
+// 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
+import { PACKS, CARDS } from './cards-data.js?v=2';
+
+export const PACK_BRAND = {
+  logo: 'A股风云录',
+  seriesCode: 'A-SHARE ARCHIVE',
+  tearHint: '抓住封口 · 横向撕开',
+  footerLeft: 'A股风云录 // 典藏卡',
+  footerRight: '5 张典藏卡',
+  microSpec: '典藏娱乐 · 公开资料整理 · 不构成投资建议',
+  backHeadline: '六大卡包 · 74 张典藏卡\nUR 妖王与隐藏彩蛋等你来抽',
+  backSpec: 'A-SHARE ARCHIVE PACK · LOT 2026-A01',
+};
+
+// 六包包装主题（与 PACKS 同序）：袋身主色 / 高光 / 暗部 / 徽记字 / 箔面印刷纹样
+export const PACK_THEMES = [
+  { packId: 'yaogu', code: 'YG-01', name: '妖股包', color: '#c01430', highlight: '#ff8a76', shadow: '#45060f', emblem: '妖', pattern: 'kline' },
+  { packId: 'youzi', code: 'YZ-02', name: '顶级游资包', color: '#5b2ea6', highlight: '#e8cc7e', shadow: '#1c0738', emblem: '游', pattern: 'guilloche' },
+  { packId: 'lianghua', code: 'LH-03', name: '量化机构包', color: '#0d3f6e', highlight: '#6fd3ff', shadow: '#04182e', emblem: '量', pattern: 'grid' },
+  { packId: 'zhanfa', code: 'ZF-04', name: '知名战法包', color: '#b35c08', highlight: '#ffd166', shadow: '#381b02', emblem: '法', pattern: 'steps' },
+  { packId: 'heihua', code: 'HH-05', name: '股市黑话包', color: '#0d6e4f', highlight: '#6ff2c0', shadow: '#032a1d', emblem: '话', pattern: 'wave' },
+  { packId: 'yulu', code: 'YL-06', name: '股民语录包', color: '#b02a52', highlight: '#ff9ec4', shadow: '#3d0718', emblem: '录', pattern: 'quote' },
+];
+
+// 包面箔面印刷纹样（低对比 SVG 平铺，压在箔光下）
+const PATTERN_SVGS = {
+  kline: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23ffffff' stroke-width='2'><path d='M12 44v-14M12 26v-6M12 50v-4'/><rect x='8' y='30' width='8' height='14'/><path d='M32 36V22M32 18v-5M32 44v-6'/><rect x='28' y='22' width='8' height='14'/><path d='M52 28V14M52 12V8M52 36v-6'/><rect x='48' y='14' width='8' height='14'/></g></svg>`,
+  guilloche: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23ffffff' stroke-width='1'><circle cx='36' cy='36' r='30'/><circle cx='36' cy='36' r='22'/><circle cx='36' cy='36' r='14'/><circle cx='6' cy='6' r='18'/><circle cx='66' cy='66' r='18'/></g></svg>`,
+  grid: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g stroke='%23ffffff' stroke-width='1'><path d='M0 18H72M0 36H72M0 54H72M18 0V72M36 0V72M54 0V72'/><circle cx='36' cy='36' r='3' fill='%23ffffff' stroke='none'/></g></svg>`,
+  steps: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><path d='M4 60 H22 V44 H40 V28 H58 V12' fill='none' stroke='%23ffffff' stroke-width='2'/><circle cx='22' cy='44' r='2.6' fill='%23ffffff'/><circle cx='40' cy='28' r='2.6' fill='%23ffffff'/><circle cx='58' cy='12' r='2.6' fill='%23ffffff'/></svg>`,
+  wave: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><g fill='none' stroke='%23ffffff' stroke-width='1.6'><path d='M0 20 C12 8 24 8 36 20 C48 32 60 32 72 20'/><path d='M0 44 C12 32 24 32 36 44 C48 56 60 56 72 44'/></g></svg>`,
+  quote: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'><text x='10' y='34' font-size='30' fill='%23ffffff' font-family='serif'>「</text><text x='40' y='62' font-size='30' fill='%23ffffff' font-family='serif'>」</text></svg>`,
+};
+export function patternDataUri(key) {
+  const svg = PATTERN_SVGS[key] || PATTERN_SVGS.guilloche;
+  return `url("data:image/svg+xml,${svg}")`;
+}
+
+// 稀有度元数据（prism 键名）：N=common / R=rare / SR=holo / SSR=ultra / UR=secret
+export const RARITY_META = {
+  common: { rank: 1, autoFlip: true, aura: null, shockColor: '#9aa0ab' },
+  rare: { rank: 2, autoFlip: false, aura: '#7c6bff', shockColor: '#7c6bff' },
+  holo: { rank: 3, autoFlip: false, aura: '#3ad8ff', shockColor: '#3ad8ff' },
+  ultra: { rank: 4, autoFlip: false, aura: '#b18cff', shockColor: '#b18cff' },
+  secret: { rank: 5, autoFlip: false, aura: '#ffd454', shockColor: '#ffd454' },
+};
+
+export const MASCOT_CONFIG = { rigged: false, image: '', blinkClose: 0.12 };
+
+const TIER_STYLE = {
+  secret: {
+    frameBg: 'linear-gradient(160deg,#4a3405,#181003 55%,#2c1f04)',
+    plaqueBg: 'rgba(26,18,2,0.94)', textColor: '#ffe9a8', windowBg: 'linear-gradient(160deg,#3d2c05,#120c02)', edgeColor: '#ffd454',
+  },
+  ultra: {
+    frameBg: 'linear-gradient(160deg,#2b1454,#0e0824 55%,#1c0d40)',
+    plaqueBg: 'rgba(17,10,40,0.94)', textColor: '#e6d7ff', windowBg: 'linear-gradient(160deg,#2a1650,#0d061e)', edgeColor: '#b18cff',
+  },
+  holo: {
+    frameBg: 'linear-gradient(160deg,#07384a,#081824 55%,#0b2a3a)',
+    plaqueBg: 'rgba(7,24,34,0.94)', textColor: '#cdf3ff', windowBg: 'linear-gradient(160deg,#0a3547,#061420)', edgeColor: '#3ad8ff',
+  },
+  rare: {
+    frameBg: 'linear-gradient(160deg,#201e56,#0d0c28 55%,#18164a)',
+    plaqueBg: 'rgba(14,13,36,0.94)', textColor: '#d9d5ff', windowBg: 'linear-gradient(160deg,#1e1c4e,#0b0a24)', edgeColor: '#7c6bff',
+  },
+  common: {
+    frameBg: 'linear-gradient(160deg,#26282e,#111215 55%,#1c1d22)',
+    plaqueBg: 'rgba(17,18,21,0.94)', textColor: '#eceef2', windowBg: 'linear-gradient(160deg,#232529,#0f1013)', edgeColor: '#9aa0ab',
+  },
+};
+const TIER_MARK = { secret: '★★★★★', ultra: '★★★★', holo: '★★★', rare: '★★', common: '★' };
+const TIER_LABEL = { secret: 'UR', ultra: 'SSR', holo: 'SR', rare: 'R', common: 'N' };
+const RARITY_KEY = { UR: 'secret', SSR: 'ultra', SR: 'holo', R: 'rare', N: 'common' };
+
+/* ================= 写实美术生成（SVG） ================= */
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const svgUri = (svg) => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+
+// —— 金属纪念章（游资）：多层金属环 + 压纹浮雕字 + 镜面高光 ——
+function medallionSVG(char, topText, bottomText) {
+  const dots = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2;
+    return `<circle cx="${(160 + Math.cos(a) * 84).toFixed(1)}" cy="${(146 + Math.sin(a) * 84).toFixed(1)}" r="2.1" fill="#0d0a04" opacity="0.55"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0%" stop-color="#26282f"/><stop offset="55%" stop-color="#131419"/><stop offset="100%" stop-color="#060709"/></radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7dc8f"/><stop offset=".28" stop-color="#a87c22"/><stop offset=".52" stop-color="#ffeeb4"/><stop offset=".76" stop-color="#8a5f13"/><stop offset="1" stop-color="#e9c766"/></linearGradient>
+    <radialGradient id="disc" cx="38%" cy="30%" r="85%"><stop offset="0%" stop-color="#5c4a22"/><stop offset="45%" stop-color="#3a2d12"/><stop offset="100%" stop-color="#191104"/></radialGradient>
+    <linearGradient id="charG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#e9c766"/><stop offset=".55" stop-color="#9a7420"/><stop offset="1" stop-color="#f4dc8d"/></linearGradient>
+  </defs>
+  <rect width="320" height="300" fill="url(#bg)"/>
+  <ellipse cx="160" cy="252" rx="104" ry="13" fill="#000" opacity="0.55"/>
+  <ellipse cx="160" cy="248" rx="86" ry="9" fill="#e9c766" opacity="0.07"/>
+  <text x="160" y="34" text-anchor="middle" font-size="14" letter-spacing="7" fill="#c9ab5e" font-family="serif">${esc(topText)}</text>
+  <circle cx="160" cy="146" r="97" fill="url(#ring)"/>
+  <circle cx="160" cy="146" r="97" fill="none" stroke="#fff8dd" stroke-opacity="0.5" stroke-width="1"/>
+  <circle cx="160" cy="146" r="88" fill="#120d05"/>
+  ${dots}
+  <circle cx="160" cy="146" r="79" fill="url(#disc)"/>
+  <circle cx="160" cy="146" r="79" fill="none" stroke="#000" stroke-opacity="0.6" stroke-width="2"/>
+  <text x="160" y="183" text-anchor="middle" font-size="96" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.55" transform="translate(2.5,3)">${esc(char)}</text>
+  <text x="160" y="183" text-anchor="middle" font-size="96" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#charG)">${esc(char)}</text>
+  <ellipse cx="118" cy="102" rx="66" ry="30" fill="#fff" opacity="0.10" transform="rotate(-24 118 102)"/>
+  <text x="160" y="272" text-anchor="middle" font-size="13" letter-spacing="5" fill="#8f8574" font-family="serif">${esc(bottomText)}</text>
+</svg>`;
+}
+
+// —— 切割钻石（李大霄彩蛋）：多面体渐变 + 星芒 ——
+function diamondSVG() {
+  const facet = (pts, c1, c2, op = 1) => `<polygon points="${pts}" fill="url(#df)" fill-opacity="${op}"/>`;
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="80%"><stop offset="0%" stop-color="#1d2735"/><stop offset="60%" stop-color="#0d1219"/><stop offset="100%" stop-color="#05070a"/></radialGradient>
+    <linearGradient id="df" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9fc6e8"/></linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#bfe0ff" stop-opacity="0.5"/><stop offset="100%" stop-color="#bfe0ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="320" height="300" fill="url(#bg)"/>
+  <ellipse cx="160" cy="150" rx="130" ry="105" fill="url(#glow)"/>
+  <ellipse cx="160" cy="238" rx="88" ry="10" fill="#000" opacity="0.55"/>
+  <g stroke="#eaf6ff" stroke-opacity="0.55" stroke-width="1.1">
+    <polygon points="96,96 224,96 252,138 68,138" fill="#dfeeff"/>
+    <polygon points="96,96 128,138 68,138" fill="#b9d9f4"/>
+    <polygon points="96,96 128,96 128,138" fill="#ffffff"/>
+    <polygon points="128,96 192,96 160,138" fill="#cfe7fb"/>
+    <polygon points="192,96 224,96 192,138" fill="#a9cdef"/>
+    <polygon points="224,96 252,138 192,138" fill="#e6f3ff"/>
+    <polygon points="68,138 252,138 160,232" fill="#9cc3e8"/>
+    <polygon points="68,138 128,138 160,232" fill="#c4def7"/>
+    <polygon points="128,138 192,138 160,232" fill="#7fb0e2"/>
+    <polygon points="192,138 252,138 160,232" fill="#dcefff"/>
+  </g>
+  <path d="M52 62 l3.5 9.5 9.5 3.5 -9.5 3.5 -3.5 9.5 -3.5 -9.5 -9.5 -3.5 9.5 -3.5 Z" fill="#fff"/>
+  <path d="M262 178 l2.4 6.6 6.6 2.4 -6.6 2.4 -2.4 6.6 -2.4 -6.6 -6.6 -2.4 6.6 -2.4 Z" fill="#fff" opacity="0.9"/>
+  <text x="160" y="272" text-anchor="middle" font-size="15" letter-spacing="8" fill="#d8b36a" font-family="serif">钻 石 底 · 本 人</text>
+</svg>`;
+}
+
+// —— 铬面字（量化）：深色玻璃 + 金属铬字 + 电路细纹 ——
+function chromeWordSVG(name, en) {
+  const fs = name.length > 3 ? 56 : 68;
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="85%"><stop offset="0%" stop-color="#14304f"/><stop offset="60%" stop-color="#0a1a2c"/><stop offset="100%" stop-color="#04090f"/></radialGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".38" stop-color="#b9cddc"/><stop offset=".5" stop-color="#5f7d95"/><stop offset=".56" stop-color="#e8f4ff"/><stop offset="1" stop-color="#7e9ab0"/></linearGradient>
+  </defs>
+  <rect width="320" height="300" fill="url(#bg)"/>
+  <g stroke="#6fd3ff" stroke-opacity="0.07"><path d="M0 60H320M0 120H320M0 180H320M0 240H320M60 0V300M130 0V300M200 0V300M265 0V300"/></g>
+  <g stroke="#6fd3ff" stroke-opacity="0.16" fill="none"><path d="M24 252 H110 L128 234 H210"/><circle cx="24" cy="252" r="3" fill="#6fd3ff"/><path d="M296 44 H226 L208 62 H140"/><circle cx="296" cy="44" r="3" fill="#6fd3ff"/></g>
+  <text x="160" y="152" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.5" transform="translate(2,3)">${esc(name)}</text>
+  <text x="160" y="152" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#chrome)">${esc(name)}</text>
+  <rect x="86" y="176" width="148" height="2.4" fill="#57c8ff" opacity="0.75"/>
+  <text x="160" y="206" text-anchor="middle" font-size="12.5" letter-spacing="4" fill="#8fb8d8">${esc(en)}</text>
+  <ellipse cx="120" cy="96" rx="90" ry="26" fill="#fff" opacity="0.06" transform="rotate(-16 120 96)"/>
+</svg>`;
+}
+
+// —— 錾刻铭牌大字（黑话）：深色金属板 + 浮雕字 + 螺丝 ——
+function plateWordSVG(term) {
+  const fs = term.length > 5 ? 44 : term.length > 3 ? 56 : 76;
+  const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="url(#scr)"/><path d="M${x - 3.6} ${y} H${x + 3.6}" stroke="#14151a" stroke-width="1.6"/>`;
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2e36"/><stop offset=".5" stop-color="#191b20"/><stop offset="1" stop-color="#101116"/></linearGradient>
+    <radialGradient id="scr" cx="38%" cy="32%" r="80%"><stop offset="0%" stop-color="#d7dce4"/><stop offset="60%" stop-color="#78808c"/><stop offset="100%" stop-color="#3a3f47"/></radialGradient>
+    <linearGradient id="eng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6da"/><stop offset=".5" stop-color="#d9c98d"/><stop offset="1" stop-color="#8f7f4c"/></linearGradient>
+    <filter id="nz"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0"/><feComposite operator="over" in2="SourceGraphic"/></filter>
+  </defs>
+  <rect width="320" height="300" fill="url(#plate)"/>
+  <rect x="10" y="10" width="300" height="280" fill="none" stroke="#000" stroke-opacity="0.65" stroke-width="2"/>
+  <rect x="13" y="13" width="294" height="274" fill="none" stroke="#fff" stroke-opacity="0.08"/>
+  ${screw(28, 28)}${screw(292, 28)}${screw(28, 272)}${screw(292, 272)}
+  <text x="160" y="${150 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.65" transform="translate(2.5,3.5)">${esc(term)}</text>
+  <text x="160" y="${150 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#eng)">${esc(term)}</text>
+  <text x="160" y="248" text-anchor="middle" font-size="12.5" letter-spacing="5" fill="#9a917a">股 市 黑 话 · 典 故 词 条</text>
+</svg>`;
+}
+
+// —— 语录铭牌：深色实木/金属牌 + 烫金原话 ——
+function wrapQuote(q, per) {
+  const lines = [];
+  let cur = '';
+  for (const ch of q) { cur += ch; if (cur.length >= per) { lines.push(cur); cur = ''; } }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 3);
+}
+function quotePlaqueSVG(quote) {
+  const per = quote.length > 20 ? 9 : quote.length > 10 ? 8 : 6;
+  const lines = wrapQuote(quote, per);
+  const fs = quote.length > 20 ? 33 : quote.length > 10 ? 38 : 46;
+  const y0 = 150 - ((lines.length - 1) * fs * 1.25) / 2 + fs * 0.36;
+  const tspans = lines.map((ln, i) => `<text x="160" y="${(y0 + i * fs * 1.25).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#qg)">${esc(ln)}</text>`).join('');
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <linearGradient id="wq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#33261c"/><stop offset=".5" stop-color="#211812"/><stop offset="1" stop-color="#120d09"/></linearGradient>
+    <linearGradient id="qg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dd"/><stop offset=".55" stop-color="#e6c87e"/><stop offset="1" stop-color="#a37f35"/></linearGradient>
+  </defs>
+  <rect width="320" height="300" fill="url(#wq)"/>
+  <rect x="14" y="14" width="292" height="272" fill="none" stroke="#d8b36a" stroke-opacity="0.4" stroke-width="1.6"/>
+  <rect x="20" y="20" width="280" height="260" fill="none" stroke="#d8b36a" stroke-opacity="0.18"/>
+  <text x="34" y="66" font-size="30" fill="#d8b36a" opacity="0.55" font-family="serif">「</text>
+  <text x="286" y="252" font-size="30" fill="#d8b36a" opacity="0.55" font-family="serif" text-anchor="end">」</text>
+  ${tspans}
+  <text x="160" y="266" text-anchor="middle" font-size="12" letter-spacing="4" fill="#a08c66">股 民 原 声 · 名 场 面</text>
+</svg>`;
+}
+
+/* ---- 战法形态图（数据示意K线，非卡通） ---- */
+function candleScene(candles, extras = '') {
+  const W = 320, H = 196, padL = 18, padR = 14, padT = 16, padB = 14;
+  const iw = W - padL - padR, ih = H - padT - padB, n = candles.length;
+  const X = (i) => padL + (iw * (i + 0.5)) / n;
+  const Y = (v) => padT + ih * (1 - v);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="${W}" height="${H}" fill="#0d1117"/>`;
+  for (const f of [0.25, 0.5, 0.75]) s += `<line x1="${padL}" y1="${padT + ih * f}" x2="${padL + iw}" y2="${padT + ih * f}" stroke="#fff" stroke-opacity="0.07"/>`;
+  const bw = Math.max(8, (iw / n) * 0.55);
+  candles.forEach(([o, c], i) => {
+    const up = c >= o, col = up ? '#e63a46' : '#19a05a', x = X(i);
+    const wickTop = Math.max(o, c) + 0.045, wickBot = Math.min(o, c) - 0.045;
+    s += `<line x1="${x}" y1="${Y(wickTop)}" x2="${x}" y2="${Y(wickBot)}" stroke="${col}" stroke-width="2.4"/>`;
+    s += `<rect x="${x - bw / 2}" y="${Y(Math.max(o, c))}" width="${bw}" height="${Math.max(3, Math.abs(Y(o) - Y(c)))}" fill="${col}"/>`;
+  });
+  return s + extras + '</svg>';
+}
+function diagramSVG(key) {
+  const M = {
+    stairs: () => candleScene([[0.08, 0.2], [0.2, 0.32], [0.32, 0.45], [0.45, 0.58], [0.58, 0.72], [0.72, 0.88]]),
+    duanhun: () => candleScene([[0.76, 0.78], [0.78, 0.79], [0.79, 0.8], [0.8, 0.3], [0.3, 0.2], [0.2, 0.16]]),
+    erban: () => candleScene([[0.1, 0.28], [0.28, 0.47], [0.47, 0.56], [0.56, 0.68], [0.68, 0.8]]),
+    dixi: () => candleScene([[0.72, 0.56], [0.56, 0.4], [0.4, 0.3], [0.3, 0.44], [0.44, 0.62], [0.62, 0.8]]),
+    banlu: () => candleScene([[0.14, 0.26], [0.26, 0.4], [0.4, 0.55], [0.55, 0.72], [0.72, 0.9]]),
+    geye: () => candleScene([[0.24, 0.4], [0.4, 0.52], [0.66, 0.84], [0.84, 0.9]], '<circle cx="168" cy="34" r="13" fill="#ffd454"/><circle cx="174" cy="30" r="11" fill="#0d1117"/>'),
+    fuzhi: () => candleScene([[0.1, 0.26], [0.26, 0.22], [0.22, 0.4], [0.4, 0.36], [0.36, 0.55], [0.55, 0.5], [0.5, 0.7], [0.7, 0.86]]),
+    qushi: () => candleScene([[0.14, 0.24], [0.24, 0.2], [0.2, 0.34], [0.34, 0.3], [0.3, 0.46], [0.46, 0.42], [0.42, 0.58], [0.58, 0.54], [0.54, 0.7], [0.7, 0.84]]),
+    ditian: () => candleScene([[0.86, 0.62], [0.62, 0.38], [0.38, 0.14], [0.14, 0.88]]),
+    zhuigao: () => candleScene([[0.14, 0.34], [0.34, 0.55], [0.55, 0.76], [0.76, 0.88], [0.88, 0.78]], '<path d="M262 22 V52 M262 24 L282 29 L262 34" stroke="#ffd454" stroke-width="3" fill="none"/>'),
+    chaodi: () => candleScene([[0.86, 0.7], [0.7, 0.55], [0.55, 0.4], [0.4, 0.25], [0.25, 0.14]], '<path d="M268 130 L292 158 M292 138 V158 H272" stroke="#ff8f98" stroke-width="3.4" fill="none"/>'),
+  };
+  return (M[key] || M.stairs)();
+}
+
+/* ---- 熊猫头表情包（用户特批例外：梗图本体按原样子还原） ---- */
+function pandaSVG(key) {
+  const head = (extra = '') =>
+    `<circle cx="52" cy="36" r="19" fill="#222"/><circle cx="148" cy="36" r="19" fill="#222"/>` +
+    `<ellipse cx="100" cy="90" rx="63" ry="54" fill="#fff" stroke="#222" stroke-width="3.5"/>` +
+    `<ellipse cx="77" cy="82" rx="11" ry="16" fill="#222" transform="rotate(-14 77 82)"/>` +
+    `<ellipse cx="123" cy="82" rx="11" ry="16" fill="#222" transform="rotate(14 123 82)"/>` +
+    `<circle cx="78" cy="79" r="3.4" fill="#fff"/><circle cx="122" cy="79" r="3.4" fill="#fff"/>` +
+    `<ellipse cx="100" cy="104" rx="6.5" ry="4.4" fill="#222"/>` + extra;
+  const wrap = (inner) => `<svg viewBox="0 0 200 170" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="200" height="170" fill="#131a12"/>${inner}</svg>`;
+  const M = {
+    liulei: () => wrap(head('<path d="M63 100 q-4 12 0 16 q4 -4 0 -16" fill="#57b6ff"/><path d="M137 100 q-4 12 0 16 q4 -4 0 -16" fill="#57b6ff"/><path d="M98 116 q2 4 4 0" stroke="#222" stroke-width="2.6" fill="none"/>') +
+      '<path d="M52 146 h96 l-9 18 h-78 Z" fill="#b03a48"/><rect x="48" y="140" width="104" height="7" rx="3" fill="#d85763"/>'),
+    wulian: () => wrap(head('') +
+      '<ellipse cx="66" cy="112" rx="21" ry="25" fill="#fff" stroke="#222" stroke-width="3.5" transform="rotate(18 66 112)"/>' +
+      '<ellipse cx="134" cy="112" rx="21" ry="25" fill="#fff" stroke="#222" stroke-width="3.5" transform="rotate(-18 134 112)"/>' +
+      '<path d="M58 96 v14 M74 94 v14 M126 94 v14 M142 96 v14" stroke="#222" stroke-width="2.4"/>'),
+    jiucai: () => wrap(
+      '<path d="M100 84 C82 50 66 34 44 24 C58 54 76 72 96 82 Z" fill="#37b24d"/>' +
+      '<path d="M104 82 C108 46 120 28 140 16 C136 48 124 68 108 82 Z" fill="#2f9e44"/>' +
+      '<path d="M100 84 C96 56 98 38 108 22 C114 48 110 68 104 84 Z" fill="#51cf66"/>' +
+      '<rect x="86" y="80" width="28" height="66" rx="12" fill="#eef7df" stroke="#3d8b4f" stroke-width="3"/>' +
+      '<circle cx="94" cy="106" r="2.6" fill="#222"/><circle cx="106" cy="106" r="2.6" fill="#222"/>' +
+      '<path d="M94 118 q6 5 12 0" stroke="#222" stroke-width="2.4" fill="none"/>' +
+      '<path d="M150 8 C172 12 182 26 180 42 C166 32 156 20 150 8 Z" fill="#c0c6cc"/><path d="M150 10 L132 34" stroke="#8a5a2a" stroke-width="5" stroke-linecap="round"/>'),
+    lvle: () => wrap('<polyline points="30,26 58,40 84,20 112,36 140,16 170,30" fill="none" stroke="#19a05a" stroke-width="5" stroke-linejoin="round"/>' +
+      '<rect x="50" y="30" width="9" height="14" fill="#19a05a"/><rect x="104" y="24" width="9" height="15" fill="#19a05a"/><rect x="146" y="12" width="9" height="13" fill="#19a05a"/>' + head('')),
+    baodatui: () => wrap(
+      '<rect x="118" y="8" width="36" height="112" rx="15" fill="#3a4a63"/><ellipse cx="136" cy="126" rx="24" ry="9" fill="#222"/>' +
+      '<circle cx="38" cy="66" r="13" fill="#222"/><circle cx="86" cy="62" r="13" fill="#222"/>' +
+      '<ellipse cx="62" cy="98" rx="42" ry="38" fill="#fff" stroke="#222" stroke-width="3.5"/>' +
+      '<ellipse cx="47" cy="92" rx="7.5" ry="11" fill="#222" transform="rotate(-14 47 92)"/><ellipse cx="77" cy="92" rx="7.5" ry="11" fill="#222" transform="rotate(14 77 92)"/>' +
+      '<circle cx="48" cy="89" r="2.4" fill="#fff"/><circle cx="76" cy="89" r="2.4" fill="#fff"/>' +
+      '<path d="M92 96 C106 92 114 88 120 78" stroke="#222" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M94 116 C108 114 116 110 122 102" stroke="#222" stroke-width="6" fill="none" stroke-linecap="round"/>'),
+  };
+  return (M[key] || M.wulian)();
+}
+
+/* ================= 卡定义组装 ================= */
+const MEDAL_CHAR = {
+  'youzi-1': '赵', 'youzi-2': '养', 'youzi-3': '陈', 'youzi-4': '新', 'youzi-5': '方',
+  'youzi-6': '鳄', 'youzi-7': '桑', 'youzi-8': '孙', 'youzi-9': '拉', 'youzi-10': '佛',
+  'youzi-11': '成', 'egg-chuiniu': '牛',
+};
+const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
+
+function artFor(c) {
+  switch (c.kind) {
+    case 'yaogu': return { svg: c.chart, vb: '0 0 320 196', fit: 'contain' };
+    case 'youzi': return { svg: medallionSVG(MEDAL_CHAR[c.id] || c.name[0], '江 湖 传 说', '席 位 · 传 说'), vb: '0 0 320 300', fit: 'cover' };
+    case 'egg':
+      return c.id === 'egg-lidaxiao'
+        ? { svg: diamondSVG(), vb: '0 0 320 300', fit: 'cover' }
+        : { svg: medallionSVG('牛', '抖 音 名 场 面', '段 子 · 本 人'), vb: '0 0 320 300', fit: 'cover' };
+    case 'lianghua': return { svg: chromeWordSVG(c.name, 'QUANT · ' + (c.founded || '')), vb: '0 0 320 300', fit: 'cover' };
+    case 'zhanfa': return { svg: diagramSVG(c.diagram), vb: '0 0 320 196', fit: 'contain' };
+    case 'heihua': return { svg: plateWordSVG(c.name), vb: '0 0 320 300', fit: 'cover' };
+    case 'yulu':
+      return c.form === 'panda'
+        ? { svg: pandaSVG(c.panda), vb: '0 0 200 170', fit: 'contain' }
+        : { svg: quotePlaqueSVG(c.quote), vb: '0 0 320 300', fit: 'cover' };
+    default: return { svg: plateWordSVG(c.name), vb: '0 0 320 300', fit: 'cover' };
+  }
+}
+
+function tagTrait(c) {
+  switch (c.kind) {
+    case 'yaogu': return { tag: `×${c.multiple}`, trait: c.comment || '' };
+    case 'youzi': return { tag: c.style || '', trait: c.bio || '' };
+    case 'egg': return { tag: '隐藏彩蛋', trait: c.bio || '' };
+    case 'lianghua': return { tag: c.aum || '', trait: c.highlight || c.strategy || '' };
+    case 'zhanfa': return { tag: c.tag || '战法', trait: `「${c.koujue}」` };
+    case 'heihua': return { tag: '黑话词条', trait: c.meaning || '' };
+    case 'yulu': return { tag: c.form === 'panda' ? '表情包' : '原声语录', trait: c.quote || '' };
+    default: return { tag: '', trait: '' };
+  }
+}
+
+function detailLines(c) {
+  const rows = [];
+  const row = (k, v) => { if (v) rows.push([k, String(v)]); };
+  row('稀有度', `${c.tier} ${{ UR: '★★★★★', SSR: '★★★★', SR: '★★★', R: '★★', N: '★' }[c.tier]}`);
+  row('所属卡包', PACK_NAME[c.pack]);
+  if (c.kind === 'yaogu') { row('代码', c.code); row('涨幅', `×${c.multiple}（${c.lowClose} → ${c.highClose}）`); row('区间', c.intervalText); row('题材', c.theme); row('点评', c.comment); row('备注', c.note); }
+  if (c.kind === 'youzi' || c.kind === 'egg') { row('风格', c.style); row('席位', c.seats); row('战绩', (c.record || '') + (c.recordLabel ? `（${c.recordLabel}）` : '')); row('简介', c.bio); row('备注', c.note); }
+  if (c.kind === 'lianghua') { row('全称', c.fullName); row('成立', c.founded); row('管理规模', c.aum); row('规模口径', c.aumNote); row('策略', c.strategy); row('看点', c.highlight); }
+  if (c.kind === 'zhanfa') { row('口诀', c.koujue); (c.points || []).forEach((p, i) => row(`要点${i + 1}`, p)); row('风险', c.risk); row('关联', c.related); }
+  if (c.kind === 'heihua') { row('释义', c.meaning); row('出处', c.origin); row('例句', c.example); }
+  if (c.kind === 'yulu') { row('原话', c.quote); row('出处', c.source); }
+  return rows;
+}
+
+export const CARD_POOL = CARDS.map((c) => {
+  const rarity = RARITY_KEY[c.tier];
+  const t = TIER_STYLE[rarity];
+  const art = artFor(c);
+  const { tag, trait } = tagTrait(c);
+  return {
+    id: c.id,
+    serial: c.serial,
+    name: c.name,
+    tag,
+    trait,
+    intro: trait,
+    year: '',
+    packId: c.pack,
+    packName: PACK_NAME[c.pack],
+    tierLabel: c.tier,
+    egg: c.egg === true,
+    rarity,
+    rarityMark: TIER_MARK[rarity],
+    rarityLabel: TIER_LABEL[rarity],
+    frameBg: t.frameBg,
+    plaqueBg: t.plaqueBg,
+    textColor: t.textColor,
+    windowBg: t.windowBg,
+    edgeColor: t.edgeColor,
+    windowArt: true,
+    artFit: art.fit,
+    artSvg: art.svg,
+    artVB: art.vb,
+    fullArtImage: svgUri(art.svg),
+    detailLines: detailLines(c),
+    character: { image: '', rigged: false },
+    foilVariants: [],
+  };
+});
+
+export const CARD_BY_ID = new Map(CARD_POOL.map((c) => [c.id, c]));
+export { PACKS };
