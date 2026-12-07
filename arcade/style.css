@@ -1,0 +1,221 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --cream: #fff8f0;
+  --card: #ffffff;
+  --ink: #4a3728;
+  --ink-soft: #8a7360;
+  --orange: #ff9f68;
+  --orange-deep: #f07f45;
+  --pink: #ffb7c5;
+  --shadow: 0 6px 20px rgba(240, 127, 69, 0.13);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+/* ---------- 大厅 ---------- */
+.hero {
+  text-align: center;
+  padding: 34px 16px 10px;
+}
+
+.hero h1 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  background: linear-gradient(90deg, var(--orange-deep), #e86a92);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.subtitle {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+#filters {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  overflow-x: auto;
+  background: rgba(255, 248, 240, 0.94);
+  backdrop-filter: blur(6px);
+  scrollbar-width: none;
+}
+#filters::-webkit-scrollbar { display: none; }
+
+.filter-btn {
+  flex: 0 0 auto;
+  border: 1.5px solid #ffd9bd;
+  background: #fff;
+  color: var(--ink-soft);
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-btn.active {
+  background: linear-gradient(90deg, var(--orange), var(--orange-deep));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+  padding: 6px 16px 10px;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 18px 14px 14px;
+  cursor: pointer;
+  text-align: left;
+  border: none;
+  font-family: inherit;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 0.12s ease;
+  width: 100%;
+}
+.card:active { transform: scale(0.97); }
+
+.card .icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ffe9d6, #ffdce6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27px;
+}
+
+.card .name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.card .stars {
+  font-size: 12px;
+  color: #e8a13c;
+  font-weight: 600;
+}
+
+.card .desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  flex: 1;
+}
+
+.card .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff1e4;
+  color: var(--orange-deep);
+}
+
+.tag.ext {
+  background: #ffe3ec;
+  color: #d14d7e;
+}
+
+footer {
+  text-align: center;
+  padding: 22px 16px 34px;
+  font-size: 12px;
+  color: #b89b83;
+  line-height: 1.7;
+}
+
+/* ---------- 播放视图 ---------- */
+#player {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #fff8f0;
+  display: flex;
+  flex-direction: column;
+}
+#player[hidden] { display: none; }
+
+.player-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  background: linear-gradient(90deg, var(--orange), var(--orange-deep));
+  color: #fff;
+}
+
+#backBtn {
+  border: none;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  flex: 0 0 auto;
+}
+
+#playerTitle {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+#openBtn {
+  flex: 0 0 auto;
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+
+#gameFrame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #fff;
+}

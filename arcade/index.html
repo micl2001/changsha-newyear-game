@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>佳佳的游戏厅</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 大厅视图 -->
+<div id="hall">
+  <header class="hero">
+    <h1>🎮 佳佳的游戏厅</h1>
+    <p class="subtitle">攒了 20 个小游戏，无聊的时候随便挑一个玩 💛</p>
+  </header>
+
+  <nav id="filters" aria-label="分类筛选">
+    <button class="filter-btn active" data-cat="all">全部</button>
+    <button class="filter-btn" data-cat="puzzle">益智消除</button>
+    <button class="filter-btn" data-cat="classic">经典怀旧</button>
+    <button class="filter-btn" data-cat="idle">放置养成</button>
+    <button class="filter-btn" data-cat="story">文字解谜</button>
+  </nav>
+
+  <main id="grid"></main>
+
+  <footer>
+    <p>游戏均来自 GitHub 开源项目，版权归原作者所有 · 点卡片即可游玩</p>
+  </footer>
+</div>
+
+<!-- 播放视图 -->
+<div id="player" hidden>
+  <div class="player-bar">
+    <button id="backBtn" type="button">← 返回</button>
+    <span id="playerTitle"></span>
+    <a id="openBtn" href="#" target="_blank" rel="noopener">新窗口打开 ↗</a>
+  </div>
+  <iframe id="gameFrame" title="游戏窗口" allowfullscreen></iframe>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
