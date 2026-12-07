@@ -7,6 +7,7 @@ import { buildPagoda } from './pagoda.js';
 import { buildWorld } from './world.js';
 import { buildAttractions } from './attractions.js';
 import { buildDressing } from './dressing.js';
+import { buildVisitors } from './visitors.js';
 import { SPOTS, spotById } from './layout.js';
 
 /* ---------------- 存档：灯笼收集进度 ---------------- */
@@ -34,13 +35,12 @@ window.ParkState = {
   setDone(id, v = true) {
     if (v) state.done[id] = true; else delete state.done[id];
     saveState(); refreshHUD(); refreshInfoStatus();
-    if (attractionsRef) attractionsRef.setLit(id, !!v); // 景点灯光与存档同步
+    // 注：景点灯光已改为全园默认全点亮，不再与进度挂钩；此处只记进度/灯笼数
   },
   count() { return SPOTS.filter(s => state.done[s.id]).length; },
   all() { return Object.assign({}, state.done); },
   reset() {
     state.done = {}; saveState(); refreshHUD(); refreshInfoStatus();
-    if (attractionsRef) for (const s of SPOTS) attractionsRef.setLit(s.id, false);
   }
 };
 
@@ -86,15 +86,19 @@ scene.add(attractions.group);
   for (let i = clickTargets.length - 1; i >= 0; i--)
     if (pedMeshes.has(clickTargets[i])) clickTargets.splice(i, 1);
   clickTargets.push(...attractions.clickTargets);
-  // 初始点亮状态：存档为准；?alllit=1 为开发预览（不写存档）
-  const allLit = new URLSearchParams(window.location.search).get('alllit') === '1';
+  // 点亮状态：全园默认全点亮，为唯一默认视觉（不再读存档/进度决定）；
+  // ?alllit=1 参数保留兼容——带不带效果一致，不报错。
   for (const id of attractions.ids)
-    attractions.setLit(id, allLit || !!state.done[id]);
+    attractions.setLit(id, true);
 }
 
 /* Phase C：全园环境点缀（氛围层，不接入存档；终局经 ParkDressing.setFestive 提亮） */
 const dressing = buildDressing();
 scene.add(dressing.group);
+
+/* 游客：全白面团小人（散步/坐长椅/驻足拍照），坐者与 dressing 长椅清单对齐 */
+const visitors = buildVisitors(dressing.benches || []);
+scene.add(visitors.group);
 
 /* ---------------- 光影（仿苹果地图夜景语言） ---------------- */
 scene.add(new THREE.HemisphereLight(0x9db8e8, 0x131c2a, 0.5));
@@ -188,7 +192,7 @@ const infoStatus = document.getElementById('infoStatus');
 function refreshInfoStatus() {
   if (!selectedId) return;
   const done = !!state.done[selectedId];
-  infoStatus.textContent = done ? '🏮 已收集这盏灯笼' : '小游戏筹备中';
+  infoStatus.textContent = done ? '🏮 已收集这盏灯笼' : '小游戏即将开放';
   infoStatus.classList.toggle('done', done);
 }
 function showInfo(spot) {
@@ -268,6 +272,7 @@ renderer.setAnimationLoop(() => {
     world.waterTex.offset.y += dt * 0.003;
   }
   if (attractionsRef) attractionsRef.update(dt, t, perfStage);
+  visitors.update(dt, perfStage);
   controls.update();
   renderer.render(scene, camera);
   updateLabels();

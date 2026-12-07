@@ -142,13 +142,16 @@ export function buildDressing() {
     return mergeGeos(parts);
   }
   const benchProto = benchGeo();
-  function placeBench(x, z, faceDx, faceDz) {
+  const benchList = []; // {x, z, ry, y, sitter} 供 visitors.js 对齐坐姿游客
+  function placeBench(x, z, faceDx, faceDz, sitter) {
     const g = benchProto.clone();
     const ry = Math.atan2(faceDx, faceDz);
     g.rotateY(ry);
-    g.translate(x, hillHeight(x, z), z);
+    const gy = hillHeight(x, z);
+    g.translate(x, gy, z);
     S(g);
     counts.benches++;
+    benchList.push({ x, z, ry, y: gy, sitter: !!sitter });
   }
   const D2R = Math.PI / 180;
   // 环形主路内侧（r=88），面向园心
@@ -156,25 +159,41 @@ export function buildDressing() {
     const a = deg * D2R, x = Math.cos(a) * 88, z = Math.sin(a) * 88;
     placeBench(x, z, -Math.cos(a), -Math.sin(a));
   }
-  // 月湖东岸，面向湖心
-  for (const a of [-0.55, 0, 0.55]) {
+  // 月湖东岸，面向湖心（中间一张坐游客）
+  [-0.55, 0, 0.55].forEach((a, i) => {
     const rr = lakeR(a) + 2.4;
     const x = LAKE.x + Math.cos(a) * rr, z = LAKE.z + Math.sin(a) * rr;
-    placeBench(x, z, -Math.cos(a), -Math.sin(a));
-  }
-  // 中央广场边缘，面向祈年塔
-  for (const deg of [-30, 75, 150, -160]) {
+    placeBench(x, z, -Math.cos(a), -Math.sin(a), i === 1);
+  });
+  // 中央广场边缘，面向祈年塔（75° 一张坐游客）
+  [-30, 75, 150, -160].forEach(deg => {
     const a = deg * D2R, x = Math.cos(a) * 37.5, z = Math.sin(a) * 37.5;
-    placeBench(x, z, -Math.cos(a), -Math.sin(a));
-  }
-  // 祈愿福树石栏外（与景点自带长椅错开角度），面向树干
+    placeBench(x, z, -Math.cos(a), -Math.sin(a), deg === 75);
+  });
+  // 祈愿福树石栏外（与景点自带长椅错开角度），面向树干（a=4.2 一张坐游客）
   {
     const tree = SPOTS.find(s => s.id === 'tree');
-    for (const a of [4.2, 5.7]) {
+    [4.2, 5.7].forEach(a => {
       const x = tree.x + Math.cos(a) * 7.4, z = tree.z + Math.sin(a) * 7.4;
-      placeBench(x, z, -Math.cos(a), -Math.sin(a));
-    }
+      placeBench(x, z, -Math.cos(a), -Math.sin(a), a === 4.2);
+    });
   }
+  // 环形主路内侧加密 2 张（避开北侧丘面扇区）
+  for (const deg of [35, -140]) {
+    const a = deg * D2R, x = Math.cos(a) * 88, z = Math.sin(a) * 88;
+    placeBench(x, z, -Math.cos(a), -Math.sin(a));
+  }
+  // 各景点入口旁（放射小径侧，面向景点；食街口一张坐游客）
+  ['oldstreet', 'wheel', 'carousel', 'stage', 'food', 'tree'].forEach((id, i) => {
+    const s = SPOTS.find(v => v.id === id);
+    const d = Math.hypot(s.x, s.z), ux = s.x / d, uz = s.z / d;
+    const dist = d - s.r - 6.5, side = i % 2 ? 1 : -1;
+    placeBench(ux * dist - uz * 4.4 * side, uz * dist + ux * 4.4 * side,
+      ux, uz, id === 'food');
+  });
+  // 迎春门前大道两侧，面向大门（东侧一张坐游客）
+  placeBench(6.5, 139, 0, 1, true);
+  placeBench(-6.5, 139, 0, 1);
 
   /* ---------- 2. 灯串：悬链线 + 实例灯泡 ---------- */
   const spans = []; // {a:Vector3, b:Vector3, sag}
@@ -501,5 +520,5 @@ export function buildDressing() {
   if (typeof window !== 'undefined')
     window.ParkDressing = { setFestive };
 
-  return { group: grp, setFestive, setPerfStage, counts };
+  return { group: grp, setFestive, setPerfStage, counts, benches: benchList };
 }
