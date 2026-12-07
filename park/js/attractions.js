@@ -1078,6 +1078,15 @@ function buildCoaster(spot) {
   dPool.visible = true;
   regGlowBasic(rec, dPool.material, 0xff9a40, 0x000000);
   dragon.add(dPool);
+  /* 纸龙整体放大 1.5×（用户真机反馈太小）：以基座中心为原点缩放 dragon 组，
+   * 纵向落位按放大后台缘半径（13.2×1.5）处的地形高反算——下层台面在台缘处
+   * 高出坡面 0.21m（与放大前同口径），台底随缩放深埋坡内，不悬空不穿模。
+   * 波动在局部坐标仍为 ±0.15，经组缩放后世界幅度同步放大至 ±0.225（≈±0.22）；
+   * 龙身主灯照射距离随尺度变远，按距离平方反比把点亮强度补回（300→675）。 */
+  const DRAGON_S = 1.5;
+  dragon.scale.setScalar(DRAGON_S);
+  dragon.position.y = hillHeight(HILL.x + 13.2 * DRAGON_S, HILL.z) + 0.21 - 15.0 * DRAGON_S;
+  dLight.userData.onIntensity *= DRAGON_S * DRAGON_S;
   const cState = { running: false, u: u0, lapsLeft: 0, speed: 0 };
   function runCoaster(laps) {
     if (cState.running) return false;
