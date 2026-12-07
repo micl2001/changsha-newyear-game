@@ -1,4 +1,5 @@
 /* 景点真模型 — Phase B1：迎春门 / 古镇灯街 / 月湖泛舟 / 星环摩天轮 / 金龙过山车
+ * Phase B2：木马灯庭 / 祈年戏台 / 庙会食街 / 祈愿福树（全园十景点齐备）
  * 建模规格对齐祈年塔样板：真几何、MeshStandardMaterial 受光层次、
  * 亮窗/灯光逐个随机，禁止点阵光点与贴图盒子。
  * 每景点双状态：未点亮（结构压暗、灯全关）/ 已点亮（全灯 + 地面泛光池），
@@ -844,14 +845,595 @@ function buildCoaster(spot) {
   return rec;
 }
 
-/* ---------------- 总装：五景点 + 月湖实时反射 ---------------- */
+/* ---------------- B2 通用：圆飞檐 / 肢干 / 就地摆放 ---------------- */
+function makeRoundRoof(R, h, lift, tint) {
+  const g = new THREE.CylinderGeometry(0.35, R, h, 36, 5, true);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const r = Math.hypot(x, z), f = r / R, th = Math.atan2(z, x);
+    pos.setY(i, y + lift * Math.pow(Math.max(0, (f - 0.7) / 0.3), 2)
+      + 0.15 * Math.sin(th * 8) * Math.pow(f, 3));
+  }
+  g.computeVertexNormals();
+  return paint(g, tint);
+}
+function limb(a, b, r1, r2) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const g = new THREE.CylinderGeometry(r2, r1, len, 7);
+  g.translate(0, len / 2, 0);
+  const q = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  const m = new THREE.Matrix4().makeRotationFromQuaternion(q);
+  m.setPosition(a);
+  g.applyMatrix4(m);
+  return g;
+}
+function placeGeo(geo, x, z, ry) {
+  if (ry) geo.rotateY(ry);
+  geo.translate(x, 0, z);
+  return geo;
+}
+
+/* ---------------- 6. 木马灯庭：旋转木马 ---------------- */
+function buildCarousel(spot) {
+  const grp = new THREE.Group();
+  const rec = newRec('carousel', grp);
+  const stone = [], dark = [];
+  // 圆形基座（两级石台）
+  stone.push(paint(cylAt(7.6, 8.15, 0.45, 36, 0, 0.22, 0), 0x767b82, stoneNoise));
+  stone.push(paint(cylAt(6.9, 7.3, 0.35, 32, 0, 0.62, 0), 0x84898f, stoneNoise));
+  // 围栏：立柱 + 双道环轨
+  for (let k = 0; k < 20; k++) {
+    const a = k / 20 * Math.PI * 2;
+    dark.push(paint(cylAt(0.05, 0.06, 0.95, 6, Math.cos(a) * 7.15, 1.28, Math.sin(a) * 7.15), 0x3a2312));
+  }
+  for (const ry of [1.72, 1.08]) {
+    const rail = new THREE.TorusGeometry(7.15, 0.045, 6, 72);
+    rail.rotateX(Math.PI / 2);
+    rail.translate(0, ry, 0);
+    dark.push(paint(rail, 0x4a2b18));
+  }
+  grp.add(new THREE.Mesh(mergeGeos(stone), regStruct(rec, stdMat({ roughness: 0.95 }))));
+  grp.add(new THREE.Mesh(mergeGeos(dark), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  /* 转盘总成：中央柱 / 飞檐顶 / 木马，整体缓转 */
+  const rotor = new THREE.Group();
+  rotor.position.y = 0.8;
+  grp.add(rotor);
+  // 中央鼓身（红/米竖条纹）+ 金环
+  const drum = new THREE.CylinderGeometry(1.45, 1.62, 3.6, 24);
+  drum.translate(0, 2.2, 0);
+  paint(drum, 0xffffff, (px, py, pz, c) => {
+    const band = Math.floor(((Math.atan2(pz, px) + Math.PI) / (Math.PI * 2)) * 12) % 2;
+    if (band) c.set(0xa3271e); else c.set(0xe6d7b8);
+    c.multiplyScalar(0.88 + 0.12 * Math.sin(py * 2.4));
+  });
+  rotor.add(new THREE.Mesh(drum, regStruct(rec, stdMat({ roughness: 0.6 }))));
+  const rGold = [], rDark = [];
+  rGold.push(cylAt(1.72, 1.9, 0.32, 20, 0, 0.5, 0));
+  const crown = new THREE.CylinderGeometry(0.5, 1.78, 0.8, 20);
+  crown.translate(0, 4.35, 0);
+  rGold.push(crown);
+  rGold.push(cylAt(0.15, 0.15, 1.15, 8, 0, 4.6, 0));
+  // 外圈支柱（撑檐）
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    rDark.push(paint(cylAt(0.05, 0.06, 5.2, 6, Math.cos(a) * 7.0, 2.6, Math.sin(a) * 7.0), 0x3a2312));
+  }
+  rotor.add(new THREE.Mesh(mergeGeos(rGold), goldMat(rec)));
+  rotor.add(new THREE.Mesh(mergeGeos(rDark), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  // 伞形飞檐顶（八瓣波浪檐 + 翘角）+ 檐口金边 + 顶饰
+  const roof = makeRoundRoof(7.5, 2.6, 0.55, new THREE.Color(0x8e2f26));
+  roof.translate(0, 7.2, 0);
+  rotor.add(new THREE.Mesh(roof, regStruct(rec, stdMat({ roughness: 0.8, side: THREE.DoubleSide }))));
+  const rim = new THREE.TorusGeometry(7.48, 0.07, 6, 72);
+  rim.rotateX(Math.PI / 2);
+  rim.translate(0, 5.98, 0);
+  rotor.add(new THREE.Mesh(paint(rim, 0xffffff), goldMat(rec)));
+  const finial = [];
+  finial.push(cylAt(0.05, 0.09, 0.6, 8, 0, 8.75, 0));
+  const fBall = new THREE.SphereGeometry(0.17, 10, 8);
+  fBall.translate(0, 9.12, 0);
+  finial.push(fBall);
+  rotor.add(new THREE.Mesh(mergeGeos(finial), goldMat(rec)));
+  // 檐下天花暖光盘 + 檐口灯球圈
+  const ceil = new THREE.Mesh(new THREE.CircleGeometry(7.3, 36),
+    regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x14100c, side: THREE.DoubleSide }), 0xffb45e, 0x14100c));
+  ceil.geometry.rotateX(Math.PI / 2);
+  ceil.position.y = 5.02;
+  rotor.add(ceil);
+  const ballGeos = [];
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    const b = new THREE.SphereGeometry(0.14, 10, 8);
+    b.translate(Math.cos(a) * 7.05, 5.6, Math.sin(a) * 7.05);
+    ballGeos.push(b);
+  }
+  rotor.add(new THREE.Mesh(mergeGeos(ballGeos), lanternMat(rec, 2.2)));
+  /* 木马：8 匹，配色各异，立于金杆，随盘旋转并起伏 */
+  const horseMat = regStruct(rec, stdMat({ roughness: 0.55 }));
+  const horseGold = goldMat(rec);
+  function makeHorse(bodyCol, maneCol, blanketCol) {
+    const parts = [], trim = [];
+    const add = (geo, col, list) => { (list || parts).push(paint(geo, col)); };
+    const body = new THREE.SphereGeometry(0.56, 12, 9);
+    body.scale(0.82, 0.95, 1.5);
+    body.translate(0, 1.62, 0);
+    add(body, bodyCol);
+    const neck = new THREE.BoxGeometry(0.34, 0.9, 0.42);
+    neck.rotateX(0.5); neck.translate(0, 2.12, 0.6);
+    add(neck, bodyCol);
+    const head = new THREE.BoxGeometry(0.3, 0.36, 0.8);
+    head.rotateX(0.38); head.translate(0, 2.5, 0.98);
+    add(head, bodyCol);
+    const muzzle = new THREE.BoxGeometry(0.23, 0.25, 0.3);
+    muzzle.rotateX(0.38); muzzle.translate(0, 2.35, 1.3);
+    add(muzzle, new THREE.Color(bodyCol).multiplyScalar(0.78));
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.ConeGeometry(0.07, 0.24, 6);
+      ear.rotateX(-0.25); ear.translate(sx * 0.11, 2.76, 0.78);
+      add(ear, bodyCol);
+    }
+    const mane = new THREE.BoxGeometry(0.1, 1.0, 0.3);
+    mane.rotateX(0.5); mane.translate(0, 2.2, 0.36);
+    add(mane, maneCol);
+    for (const sx of [-1, 1]) {
+      const lf = new THREE.BoxGeometry(0.11, 0.85, 0.13);
+      lf.rotateX(-0.75); lf.translate(sx * 0.22, 1.02, 0.6);
+      add(lf, bodyCol);
+      const lb = new THREE.BoxGeometry(0.11, 0.85, 0.13);
+      lb.rotateX(0.75); lb.translate(sx * 0.22, 1.02, -0.6);
+      add(lb, bodyCol);
+    }
+    const tail = new THREE.CylinderGeometry(0.035, 0.15, 0.85, 7);
+    tail.rotateX(-0.7); tail.translate(0, 1.72, -0.92);
+    add(tail, maneCol);
+    add(boxAt(0.98, 0.55, 0.95, 0, 1.8, -0.05), blanketCol);
+    add(boxAt(0.55, 0.15, 0.6, 0, 2.13, -0.05), 0x5f3420);
+    const band = boxAt(1.0, 0.07, 0.97, 0, 1.56, -0.05);
+    add(band, 0xffffff, trim);
+    const pole = cylAt(0.045, 0.045, 4.8, 8, 0, 2.6, 0.1);
+    add(pole, 0xffffff, trim);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(mergeGeos(parts), horseMat));
+    g.add(new THREE.Mesh(mergeGeos(trim), horseGold));
+    return g;
+  }
+  const horseCols = [
+    [0xe8e2d4, 0xd9a94f, 0xa3271e], [0x8a5a30, 0x2e2119, 0x2e7f86],
+    [0x2e2a30, 0x9aa0a8, 0xc78f2c], [0x9aa0a8, 0xe8e2d4, 0x7a4a8c],
+    [0xd9a95c, 0xf0e3c0, 0xa3271e], [0x6e4026, 0x1c1512, 0x3f7a3a],
+    [0xe6c9b8, 0x6e4026, 0x2e5f8a], [0x555a60, 0x1c1c20, 0xc75b2e]
+  ];
+  const horses = [];
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    const h = makeHorse(...horseCols[k]);
+    h.position.set(Math.cos(a) * 4.9, 0.05, Math.sin(a) * 4.9);
+    h.rotation.y = -a;
+    rotor.add(h);
+    horses.push({ g: h, phase: k * 0.9 });
+  }
+  regLight(rec, new THREE.PointLight(0xffa050, 0, 36, 2), 300).position.set(0, 4.8, 0);
+  grp.add(...rec.lights);
+  rec.pool = makePool(10.5);
+  rec.update = (dt, t) => {
+    rotor.rotation.y += dt * 0.35;
+    for (const h of horses) {
+      h.g.position.y = 0.05 + Math.sin(t * 2.1 + h.phase) * 0.3;
+      h.g.rotation.x = Math.sin(t * 2.1 + h.phase + 0.7) * 0.05;
+    }
+  };
+  grp.position.set(spot.x, spot.y, spot.z);
+  return rec;
+}
+
+/* ---------------- 7. 祈年戏台：高台 + 扮戏楼 + 红绸幔 ---------------- */
+function buildStage(spot) {
+  const grp = new THREE.Group();
+  const rec = newRec('stage', grp);
+  const stone = [], red = [], dark = [], walls = [], roofs = [], gold = [], lantGeos = [];
+  const tintA = new THREE.Color(0x46586f), tintB = new THREE.Color(0x3e5069);
+  // 高石台基 + 台面 + 前台阶
+  stone.push(paint(boxAt(13.5, 1.5, 10.5, 0, 0.75, 0), 0x767b82, stoneNoise));
+  stone.push(paint(boxAt(14.2, 0.3, 11.2, 0, 1.65, 0), 0x84898f, stoneNoise));
+  stone.push(paint(boxAt(4.4, 0.28, 0.95, 0, 1.32, 5.65), 0x82868c, stoneNoise));
+  stone.push(paint(boxAt(4.4, 0.28, 0.95, 0, 0.88, 6.25), 0x82868c, stoneNoise));
+  stone.push(paint(boxAt(4.4, 0.28, 0.95, 0, 0.44, 6.85), 0x82868c, stoneNoise));
+  // 扮戏楼主体（下暖上冷梯度）+ 腰带
+  const hall = new THREE.BoxGeometry(11, 3.8, 3.0);
+  hall.translate(0, 3.7, -3.4);
+  paint(hall, 0xffffff, (px, py, pz, c) => {
+    const t = Math.min(1, Math.max(0, (py - 1.8) / 3.8));
+    c.setRGB(0.96, 0.88, 0.76).lerp(new THREE.Color(0.52, 0.58, 0.70), t * 0.85);
+  });
+  walls.push(hall);
+  walls.push(paint(boxAt(11.4, 0.35, 3.4, 0, 5.72, -3.4), 0x9aa0a4, stoneNoise));
+  // 背景深红带 + 暖光面 + 金菱格屏
+  walls.push(paint(boxAt(8.2, 3.7, 0.1, 0, 3.7, -1.93), 0x4a140f));
+  const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.4),
+    regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c1006 }), 0xffc37a, 0x1c1006));
+  backGlow.position.set(0, 3.7, -1.86);
+  grp.add(backGlow);
+  for (let k = -2; k <= 2; k++) {
+    for (const s of [1, -1]) {
+      const strip = new THREE.BoxGeometry(0.1, 4.2, 0.05);
+      strip.rotateZ(s * 0.7);
+      strip.translate(k * 1.3, 3.7, -1.78);
+      gold.push(strip);
+    }
+  }
+  // 双层檐（楼顶）+ 脊饰
+  const roofLow = makeRoof(6.8, 2.7, 7.3, 1.5, 0.8, tintA); roofLow.translate(0, 0, -3.4);
+  roofs.push(roofLow);
+  walls.push(paint(boxAt(5.2, 1.9, 1.9, 0, 6.55, -3.4), 0x8b9096, stoneNoise));
+  const roofUp = makeRoof(3.6, 1.7, 8.3, 0.75, 0.85, tintB); roofUp.translate(0, 0, -3.4);
+  roofs.push(roofUp);
+  gold.push(boxAt(2.2, 0.16, 0.3, 0, 8.38, -3.4));
+  for (const sx of [-1, 1]) {
+    const orb = new THREE.SphereGeometry(0.14, 8, 7);
+    orb.translate(sx * 1.25, 8.42, -3.4);
+    gold.push(orb);
+  }
+  // 两侧耳房 + 压檐带 + 小檐
+  for (const sx of [-1, 1]) {
+    walls.push(paint(boxAt(2.6, 2.8, 2.8, sx * 5.6, 3.2, -3.2), 0xb9a98f, stoneNoise));
+    walls.push(paint(boxAt(2.9, 0.5, 3.1, sx * 5.6, 4.85, -3.2), 0x9aa0a4, stoneNoise));
+    const er = makeRoof(2.0, 1.9, 5.9, 0.85, 0.5, tintB); er.translate(sx * 5.6, 0, -3.2);
+    roofs.push(er);
+  }
+  // 前台四柱 + 横梁 + 侧梁 + 前场大檐
+  for (const sx of [-1, 1]) {
+    red.push(paint(cylAt(0.16, 0.19, 4.0, 10, sx * 5.9, 3.8, 3.1), 0x8e2320));
+    red.push(paint(cylAt(0.16, 0.19, 4.0, 10, sx * 5.9, 3.8, -1.6), 0x8e2320));
+    red.push(paint(boxAt(0.35, 0.4, 5.2, sx * 5.9, 5.75, 0.7), 0x7c1d18));
+  }
+  red.push(paint(boxAt(12.6, 0.5, 0.4, 0, 5.95, 3.1), 0x7c1d18));
+  gold.push(boxAt(12.6, 0.12, 0.44, 0, 5.66, 3.1));
+  const roofFront = makeRoof(7.4, 3.6, 7.2, 1.4, 0.75, tintA); roofFront.translate(0, 0, 1.0);
+  roofs.push(roofFront);
+  // 红绸幔：波浪下摆帐幔 + 两侧垂幔
+  const curtainMat = regStruct(rec, stdMat({ roughness: 0.9, side: THREE.DoubleSide }));
+  const valance = new THREE.PlaneGeometry(11.6, 1.15, 46, 4);
+  {
+    const pos = valance.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i);
+      const v = (y + 0.575) / 1.15;
+      pos.setY(i, y - Math.pow(1 - v, 2) * (0.3 + 0.26 * Math.sin(x * 2.2 + 0.4)));
+      pos.setZ(i, (1 - v) * 0.06 * Math.cos(x * 2.2));
+    }
+    valance.computeVertexNormals();
+  }
+  paint(valance, 0xa3271e, (px, py, pz, c) => c.multiplyScalar(0.82 + 0.18 * ((py + 0.9) / 1.5)));
+  const valanceMesh = new THREE.Mesh(valance, curtainMat);
+  valanceMesh.position.set(0, 5.2, 3.34);
+  grp.add(valanceMesh);
+  for (const sx of [-1, 1]) {
+    const drape = new THREE.PlaneGeometry(1.15, 3.1, 6, 14);
+    const pos = drape.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      pos.setZ(i, Math.sin((y + 1.55) / 3.1 * Math.PI) * 0.16);
+    }
+    drape.computeVertexNormals();
+    paint(drape, 0x96211a);
+    const dm = new THREE.Mesh(drape, curtainMat);
+    dm.position.set(sx * 5.5, 3.55, 3.28);
+    grp.add(dm);
+  }
+  // 梁下宫灯
+  for (const lx of [-3.6, 0, 3.6]) lantGeos.push(...lanternGeo(0.3, lx, 5.25, 3.3));
+  // 台口双鼓
+  for (const sx of [-1, 1]) {
+    const drumB = new THREE.CylinderGeometry(0.52, 0.52, 0.62, 16);
+    drumB.rotateX(Math.PI / 2);
+    drumB.translate(sx * 4.6, 2.62, 2.3);
+    red.push(paint(drumB, 0xa3271e));
+    for (const dz of [-0.33, 0.33]) {
+      const ring = new THREE.TorusGeometry(0.52, 0.045, 6, 24);
+      ring.translate(sx * 4.6, 2.62, 2.3 + dz);
+      gold.push(ring);
+    }
+    dark.push(paint(boxAt(0.09, 0.85, 0.7, sx * 4.6 - 0.3, 2.05, 2.3), 0x3a2312));
+    dark.push(paint(boxAt(0.09, 0.85, 0.7, sx * 4.6 + 0.3, 2.05, 2.3), 0x3a2312));
+  }
+  // 台前灯柱一对
+  for (const sx of [-1, 1]) {
+    stone.push(paint(boxAt(1.3, 0.6, 1.3, sx * 7.3, 0.3, 5.6), 0x767b82, stoneNoise));
+    dark.push(paint(cylAt(0.08, 0.12, 4.4, 8, sx * 7.3, 2.8, 5.6), 0x2c2016));
+    lantGeos.push(...lanternGeo(0.5, sx * 7.3, 5.35, 5.6));
+    gold.push(cylAt(0.16, 0.16, 0.4, 8, sx * 7.3, 6.05, 5.6));
+  }
+  grp.add(new THREE.Mesh(mergeGeos(stone), regStruct(rec, stdMat({ roughness: 0.95 }))));
+  grp.add(new THREE.Mesh(mergeGeos(walls), regStruct(rec, stdMat({ roughness: 0.88 }))));
+  grp.add(new THREE.Mesh(mergeGeos(red), regStruct(rec, stdMat({ roughness: 0.72 }))));
+  grp.add(new THREE.Mesh(mergeGeos(dark), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  grp.add(new THREE.Mesh(mergeGeos(roofs), regStruct(rec, stdMat({ roughness: 0.85, side: THREE.DoubleSide }))));
+  grp.add(new THREE.Mesh(mergeGeos(gold), goldMat(rec)));
+  grp.add(new THREE.Mesh(mergeGeos(lantGeos), lanternMat(rec, 2.3)));
+  regLight(rec, new THREE.PointLight(0xffb060, 0, 46, 2), 330).position.set(0, 4.6, 1.2);
+  regLight(rec, new THREE.PointLight(0xff9a3c, 0, 30, 2), 130).position.set(0, 2.6, 6.8);
+  grp.add(...rec.lights);
+  rec.pool = makePool(11.5);
+  rec.pool.position.set(0, 0.16, 1.5);
+  grp.position.set(spot.x, spot.y, spot.z);
+  grp.rotation.y = Math.atan2(0 - spot.x, 0 - spot.z); // 台口朝向园心
+  return rec;
+}
+
+/* ---------------- 8. 庙会食街：六摊环广场 + 中央灯笼架 ---------------- */
+function buildFood(spot) {
+  const grp = new THREE.Group();
+  const rec = newRec('food', grp);
+  const rand = mulberry32(20270205);
+  const wood = [], cloth = [], goods = [], glowGeos = [], lantGeos = [], gold = [];
+  const canopyCols = [0xb8452e, 0x2e7f86, 0xd9a441, 0x7a4a8c, 0x3f7a3a, 0xc75b8a];
+  const signCols = [0x1f5f6e, 0xa3271e, 0x5d3a7a, 0xc78f2c, 0xa3271e, 0x2e7f86];
+  function stall(i, a) {
+    const px = Math.cos(a) * 6.0, pz = Math.sin(a) * 6.0;
+    const ry = Math.atan2(-Math.cos(a), -Math.sin(a));
+    const P = (geo, col) => { paint(geo, col); placeGeo(geo, px, pz, ry); return geo; };
+    const col = canopyCols[i % 6];
+    // 摊底 + 柜台
+    wood.push(P(boxAt(3.0, 0.12, 2.2, 0, 0.06, 0), 0x4a3421));
+    wood.push(P(boxAt(2.7, 0.85, 0.55, 0, 0.55, 0.72), 0x5f4126));
+    wood.push(P(boxAt(2.85, 0.07, 0.72, 0, 1.0, 0.72), 0x6e4f30));
+    wood.push(P(boxAt(2.7, 0.08, 0.4, 0, 1.72, -0.82), 0x5f4126));
+    // 四柱（前矮后高，棚面微倾）
+    for (const sx of [-1, 1]) {
+      wood.push(P(cylAt(0.05, 0.06, 2.45, 6, sx * 1.3, 1.34, 0.98), 0x3a2312));
+      wood.push(P(cylAt(0.05, 0.06, 2.85, 6, sx * 1.3, 1.54, -0.98), 0x3a2312));
+    }
+    // 彩棚 + 条纹裙边（分片交替色）
+    const canopy = boxAt(3.15, 0.07, 2.55, 0, 2.66, 0);
+    canopy.rotateX(-0.16);
+    cloth.push(P(canopy, col));
+    for (let sIdx = 0; sIdx < 7; sIdx++) {
+      const slat = boxAt(0.44, 0.34, 0.04, -1.32 + sIdx * 0.44, 2.36, 1.24);
+      cloth.push(P(slat, sIdx % 2 ? 0xe6d7b8 : col));
+    }
+    // 招牌牌面 + 菱形纹
+    cloth.push(P(boxAt(0.6, 0.85, 0.06, 0.98, 1.98, 1.3), signCols[i % 6]));
+    const dia = new THREE.BoxGeometry(0.3, 0.3, 0.05);
+    dia.rotateZ(Math.PI / 4);
+    dia.translate(0.98, 1.98, 1.34);
+    gold.push(P(dia, 0xffffff));
+    // 棚下暖光面
+    const glow = new THREE.PlaneGeometry(2.5, 1.9);
+    glow.rotateX(Math.PI / 2);
+    glow.translate(0, 2.32, 0);
+    glowGeos.push(placeGeo(glow, px, pz, ry));
+    // 摊头小灯笼串
+    for (const lx of [-0.8, 0, 0.8]) {
+      const lg = lanternGeo(0.11, lx, 2.12, 1.18);
+      for (const g of lg) { placeGeo(g, px, pz, ry); lantGeos.push(g); }
+    }
+    // 柜台货品（按摊位轮换：蒸笼 / 糖葫芦 / 陶罐）
+    const kind = i % 3;
+    if (kind === 0) {
+      for (let s2 = 0; s2 < 3; s2++)
+        goods.push(P(cylAt(0.23, 0.23, 0.11, 10, -0.7, 1.1 + s2 * 0.115, 0.72), 0xc9a86a));
+      goods.push(P(cylAt(0.16, 0.19, 0.3, 9, 0.55, 1.19, 0.72), 0xd8d3c3));
+    } else if (kind === 1) {
+      goods.push(P(cylAt(0.2, 0.24, 0.42, 9, -0.65, 1.25, 0.72), 0x6e4f30));
+      for (let s2 = 0; s2 < 2; s2++) {
+        goods.push(P(cylAt(0.02, 0.02, 0.85, 5, -0.78 + s2 * 0.26, 1.75, 0.72), 0xd8c9a0));
+        for (let b = 0; b < 4; b++) {
+          const berry = new THREE.SphereGeometry(0.075, 8, 7);
+          berry.translate(-0.78 + s2 * 0.26, 1.5 + b * 0.17, 0.72);
+          goods.push(P(berry, 0xc0271c));
+        }
+      }
+      goods.push(P(boxAt(0.5, 0.34, 0.34, 0.6, 1.21, 0.72), 0xb8452e));
+    } else {
+      for (const jx of [-0.6, -0.05, 0.55]) {
+        goods.push(P(cylAt(0.17, 0.21, 0.42, 9, jx, 1.25, 0.72), 0x7a5230));
+        goods.push(P(cylAt(0.19, 0.19, 0.06, 9, jx, 1.49, 0.72), 0x54381e));
+      }
+    }
+    void rand;
+  }
+  for (let i = 0; i < 6; i++) stall(i, i / 6 * Math.PI * 2 + 0.26);
+  /* 中央灯笼架：立柱 + 三层十字臂 + 灯笼阵 + 顶灯 */
+  const dark = [];
+  dark.push(paint(cylAt(0.09, 0.15, 5.9, 8, 0, 2.95, 0), 0x2c2016));
+  dark.push(paint(cylAt(1.0, 1.25, 0.3, 12, 0, 0.15, 0), 0x3a2312));
+  const tiers = [[3.3, 2.3], [4.4, 1.8], [5.4, 1.3]];
+  for (const [ty, L] of tiers) {
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + 0.4;
+      dark.push(paint(strut(new THREE.Vector3(0, ty, 0),
+        new THREE.Vector3(Math.cos(a) * L, ty - 0.04, Math.sin(a) * L), 0.05, 0.05), 0x2c2016));
+      lantGeos.push(...lanternGeo(0.17, Math.cos(a) * L, ty - 0.5, Math.sin(a) * L));
+      lantGeos.push(...lanternGeo(0.14, Math.cos(a) * L * 0.55, ty - 0.44, Math.sin(a) * L * 0.55));
+    }
+  }
+  lantGeos.push(...lanternGeo(0.52, 0, 6.55, 0));
+  gold.push(cylAt(0.05, 0.05, 0.5, 6, 0, 6.05, 0));
+  /* 地面小桌凳（点缀） */
+  const tablePts = [[3.1, 1.9], [-2.6, 2.8], [-0.4, -3.4]];
+  for (const [tx, tz] of tablePts) {
+    wood.push(paint(cylAt(0.58, 0.58, 0.06, 12, tx, 0.74, tz), 0x5f4126));
+    wood.push(paint(cylAt(0.07, 0.09, 0.72, 7, tx, 0.37, tz), 0x3a2312));
+    for (let s2 = 0; s2 < 3; s2++) {
+      const sa = s2 / 3 * Math.PI * 2 + tx;
+      wood.push(paint(cylAt(0.17, 0.17, 0.3, 8,
+        tx + Math.cos(sa) * 0.95, 0.15, tz + Math.sin(sa) * 0.95), 0x4a3421));
+    }
+  }
+  grp.add(new THREE.Mesh(mergeGeos(wood), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  grp.add(new THREE.Mesh(mergeGeos(cloth), regStruct(rec, stdMat({ roughness: 0.9 }))));
+  grp.add(new THREE.Mesh(mergeGeos(goods), regStruct(rec, stdMat({ roughness: 0.6 }))));
+  grp.add(new THREE.Mesh(mergeGeos(dark), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  grp.add(new THREE.Mesh(mergeGeos(gold), goldMat(rec)));
+  const glowMesh = new THREE.Mesh(mergeGeos(glowGeos),
+    regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c1006, side: THREE.DoubleSide }), 0xffc37a, 0x1c1006));
+  grp.add(glowMesh);
+  grp.add(new THREE.Mesh(mergeGeos(lantGeos), lanternMat(rec, 2.2)));
+  regLight(rec, new THREE.PointLight(0xffa050, 0, 38, 2), 280).position.set(0, 4.4, 0);
+  grp.add(...rec.lights);
+  rec.pool = makePool(11.5);
+  grp.position.set(spot.x, spot.y, spot.z);
+  return rec;
+}
+
+/* ---------------- 9. 祈愿福树：大树 + 祈福牌阵 + 石栏长椅 ---------------- */
+function buildTree(spot) {
+  const grp = new THREE.Group();
+  const rec = newRec('tree', grp);
+  const rand = mulberry32(20270206);
+  const bark = [], stone = [], wood = [], lantGeos = [];
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // 主干（径向微噪的锥干）+ 根须
+  const trunk = new THREE.CylinderGeometry(0.5, 1.18, 4.4, 10, 4);
+  {
+    const pos = trunk.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const s = 1 + 0.09 * Math.sin(y * 2.1 + Math.atan2(z, x) * 3);
+      pos.setX(i, x * s); pos.setZ(i, z * s);
+    }
+    trunk.computeVertexNormals();
+    trunk.translate(0, 2.2, 0);
+  }
+  bark.push(paint(trunk, 0x4a3421, (px, py, pz, c) =>
+    c.multiplyScalar(0.82 + 0.2 * Math.abs(Math.sin(px * 9.1 + py * 5.3 + pz * 7.7)))));
+  for (let k = 0; k < 5; k++) {
+    const a = k / 5 * Math.PI * 2 + 0.5;
+    bark.push(paint(limb(V3(0, 0.55, 0), V3(Math.cos(a) * 1.7, 0.02, Math.sin(a) * 1.7), 0.3, 0.1), 0x4a3421));
+  }
+  // 主枝 + 次枝
+  const blobDefs = [
+    [2.9, 7.4, 0.9, 3.0], [-2.7, 7.7, -0.7, 3.2], [0.8, 8.4, -2.4, 2.8],
+    [-1.4, 7.6, 2.6, 2.7], [0.2, 8.9, 0.4, 3.4], [3.4, 6.7, -1.8, 2.2]
+  ];
+  const branchEnds = [V3(2.6, 6.5, 0.8), V3(-2.4, 6.9, -0.6), V3(0.7, 7.3, -2.2),
+    V3(-1.2, 6.7, 2.3), V3(1.8, 7.7, 1.6)];
+  for (const e of branchEnds)
+    bark.push(paint(limb(V3(0, 3.9, 0), e, 0.34, 0.15), 0x453019));
+  for (const b of blobDefs) {
+    const c = V3(b[0], b[1], b[2]);
+    bark.push(paint(limb(branchEnds[Math.floor(rand() * branchEnds.length)], c, 0.13, 0.05), 0x453019));
+  }
+  const barkMesh = new THREE.Mesh(mergeGeos(bark), regStruct(rec, stdMat({ roughness: 1 })));
+  grp.add(barkMesh);
+  // 树冠团（平顶明暗 + 逐顶点色噪）
+  const folGeos = blobDefs.map(b => {
+    const g = new THREE.IcosahedronGeometry(b[3], 1);
+    g.translate(b[0], b[1], b[2]);
+    return paint(g, 0xffffff, (px, py, pz, c) => {
+      const base = new THREE.Color(0x1d3023).lerp(new THREE.Color(0x2a4429),
+        0.5 + 0.5 * Math.sin(px * 1.7 + pz * 2.3));
+      c.copy(base).multiplyScalar(0.85 + 0.3 * Math.abs(Math.sin(px * 6.3 + py * 4.1 + pz * 5.2)));
+    });
+  });
+  const folMesh = new THREE.Mesh(mergeGeos(folGeos),
+    regStruct(rec, stdMat({ roughness: 1, flatShading: true })));
+  grp.add(folMesh);
+  // 枝上小红灯笼
+  for (const e of branchEnds)
+    lantGeos.push(...lanternGeo(0.17, e.x * 0.92, e.y - 0.55, e.z * 0.92));
+  for (const b of blobDefs)
+    lantGeos.push(...lanternGeo(0.15, b[0] * 0.8, b[1] - b[3] * 0.75, b[2] * 0.8));
+  grp.add(new THREE.Mesh(mergeGeos(lantGeos), lanternMat(rec, 2.1)));
+  /* 祈福牌阵：实例化红牌 + 金钩，枝下轻摆 */
+  const plaqueParts = [];
+  {
+    const p = new THREE.BoxGeometry(0.34, 0.46, 0.035);
+    p.translate(0, -0.32, 0);
+    plaqueParts.push(paint(p, 0xc0271c));
+    const bar = new THREE.BoxGeometry(0.37, 0.055, 0.05);
+    bar.translate(0, -0.07, 0);
+    plaqueParts.push(paint(bar, 0x8e1f16));
+    const hook = new THREE.BoxGeometry(0.05, 0.16, 0.05);
+    hook.translate(0, 0.03, 0);
+    plaqueParts.push(paint(hook, 0xd9a94f));
+  }
+  const plaqueGeo = mergeGeos(plaqueParts);
+  const plaqueMat = stdMat({ roughness: 0.6 });
+  plaqueMat.emissive = new THREE.Color(0xff4030);
+  plaqueMat.emissiveIntensity = 0.03;
+  regStruct(rec, plaqueMat);
+  regGlowEmissive(rec, plaqueMat, 0.85);
+  const PLAQUES = 132;
+  const plaques = new THREE.InstancedMesh(plaqueGeo, plaqueMat, PLAQUES);
+  plaques.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const plaqueData = [];
+  for (let i = 0; i < PLAQUES; i++) {
+    const b = blobDefs[Math.floor(rand() * blobDefs.length)];
+    const a = rand() * Math.PI * 2, rr = Math.sqrt(rand()) * b[3] * 0.92;
+    plaqueData.push({
+      x: b[0] + Math.cos(a) * rr, z: b[2] + Math.sin(a) * rr,
+      y: b[1] - b[3] * (0.5 + rand() * 0.55),
+      ry: rand() * Math.PI, phase: rand() * 6.28
+    });
+  }
+  const dummy = new THREE.Object3D();
+  let lastPlaqueT = -1;
+  function updatePlaques(t) {
+    if (t === lastPlaqueT) return;
+    lastPlaqueT = t;
+    for (let i = 0; i < plaqueData.length; i++) {
+      const d = plaqueData[i];
+      dummy.position.set(d.x, d.y, d.z);
+      dummy.rotation.set(Math.cos(t * 1.1 + d.phase) * 0.07, d.ry,
+        Math.sin(t * 1.3 + d.phase) * 0.13);
+      dummy.updateMatrix();
+      plaques.setMatrixAt(i, dummy.matrix);
+    }
+    plaques.instanceMatrix.needsUpdate = true;
+  }
+  updatePlaques(0);
+  grp.add(plaques);
+  // 树下石栏围圈
+  const ring = new THREE.TorusGeometry(5.2, 0.14, 6, 48);
+  ring.rotateX(Math.PI / 2);
+  ring.translate(0, 0.55, 0);
+  stone.push(paint(ring, 0x767b82, stoneNoise));
+  for (let k = 0; k < 10; k++) {
+    const a = k / 10 * Math.PI * 2;
+    stone.push(paint(boxAt(0.22, 0.55, 0.22, Math.cos(a) * 5.2, 0.27, Math.sin(a) * 5.2), 0x84898f, stoneNoise));
+  }
+  const disc = new THREE.CylinderGeometry(5.2, 5.5, 0.14, 36);
+  disc.translate(0, 0.07, 0);
+  stone.push(paint(disc, 0x6d7278, stoneNoise));
+  grp.add(new THREE.Mesh(mergeGeos(stone), regStruct(rec, stdMat({ roughness: 0.95 }))));
+  // 两条长椅（面向树干）
+  function bench(bx, bz) {
+    const ry = Math.atan2(-bx, -bz);
+    const parts = [], woods = [];
+    for (const sx of [-1, 1])
+      parts.push(placeGeo(paint(boxAt(0.45, 0.42, 0.5, sx * 0.75, 0.21, 0), 0x767b82, stoneNoise), bx, bz, ry));
+    for (const dz of [-0.15, 0, 0.15])
+      woods.push(placeGeo(paint(boxAt(1.9, 0.055, 0.13, 0, 0.45, dz), 0x5f4126), bx, bz, ry));
+    for (const sx of [-1, 1])
+      woods.push(placeGeo(paint(boxAt(0.08, 0.8, 0.08, sx * 0.75, 0.8, -0.24), 0x4a3421), bx, bz, ry));
+    for (const dy of [0.88, 1.12])
+      woods.push(placeGeo(paint(boxAt(1.9, 0.13, 0.05, 0, dy, -0.27), 0x5f4126), bx, bz, ry));
+    grp.add(new THREE.Mesh(mergeGeos(parts), regStruct(rec, stdMat({ roughness: 0.95 }))));
+    grp.add(new THREE.Mesh(mergeGeos(woods), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  }
+  bench(4.4, 4.6);
+  bench(-5.6, 3.4);
+  regLight(rec, new THREE.PointLight(0xff8040, 0, 34, 2), 240).position.set(0, 5.6, 0);
+  grp.add(...rec.lights);
+  rec.pool = makePool(10.5);
+  rec.update = (dt, t) => { updatePlaques(t); };
+  grp.position.set(spot.x, spot.y, spot.z);
+  return rec;
+}
+
+/* ---------------- 总装：十景点 + 月湖实时反射 ---------------- */
 export function buildAttractions(opts) {
   const group = new THREE.Group();
   const clickTargets = [];
   const records = {};
   const builders = {
     gate: buildGate, oldstreet: buildOldStreet, lake: buildLake,
-    wheel: buildWheel, coaster: buildCoaster
+    wheel: buildWheel, coaster: buildCoaster,
+    carousel: buildCarousel, stage: buildStage, food: buildFood, tree: buildTree
   };
   for (const spot of SPOTS) {
     const b = builders[spot.id];

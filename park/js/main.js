@@ -151,6 +151,10 @@ const labelItems = SPOTS.map(s => {
   const anchorY = s.id === 'pagoda' ? 38.5
     : s.id === 'wheel' ? 38.5
     : s.id === 'coaster' ? s.y + 13
+    : s.id === 'carousel' ? 10.8
+    : s.id === 'stage' ? 10.4
+    : s.id === 'food' ? 8.8
+    : s.id === 'tree' ? 13.4
     : s.y + 7;
   return { spot: s, el, anchor: new THREE.Vector3(s.x, anchorY, s.z) };
 });
