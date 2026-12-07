@@ -240,6 +240,7 @@ function buildPedestal(spot) {
   mesh.receiveShadow = true;
   mesh.userData.spotId = spot.id;
   grp.add(mesh);
+  grp.userData.spotId = spot.id;
   grp.position.set(spot.x, spot.y, spot.z);
   return grp;
 }
@@ -444,12 +445,15 @@ export function buildWorld() {
 
   /* 景点占位基座 */
   const clickTargets = [];
+  const pedestals = {};
   for (const s of SPOTS) {
     if (s.id === 'pagoda') continue;
     const ped = buildPedestal(s);
+    pedestals[s.id] = ped;
     grp.add(ped);
     ped.traverse(o => { if (o.isMesh) clickTargets.push(o); });
   }
 
-  return { group: grp, clickTargets, waterTex: wtex, treeMeshes: [foliage, trunks], lampBulbs: bulbs };
+  return { group: grp, clickTargets, waterTex: wtex, waterMesh: water, waterMat,
+    pedestals, treeMeshes: [foliage, trunks], lampBulbs: bulbs };
 }

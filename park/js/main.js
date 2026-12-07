@@ -5,6 +5,7 @@ import * as THREE from '../assets/three/three.module.js';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { buildPagoda } from './pagoda.js';
 import { buildWorld } from './world.js';
+import { buildAttractions } from './attractions.js';
 import { SPOTS, spotById } from './layout.js';
 
 /* ---------------- 存档：灯笼收集进度 ---------------- */
@@ -22,6 +23,7 @@ function saveState() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式等 */ }
 }
 const progressEl = document.getElementById('progress');
+let attractionsRef = null; // Phase B1 景点注册表（装配后赋值）
 function refreshHUD() {
   const n = SPOTS.filter(s => state.done[s.id]).length;
   if (progressEl) progressEl.textContent = `🏮 ${n}/10`;
@@ -31,10 +33,14 @@ window.ParkState = {
   setDone(id, v = true) {
     if (v) state.done[id] = true; else delete state.done[id];
     saveState(); refreshHUD(); refreshInfoStatus();
+    if (attractionsRef) attractionsRef.setLit(id, !!v); // 景点灯光与存档同步
   },
   count() { return SPOTS.filter(s => state.done[s.id]).length; },
   all() { return Object.assign({}, state.done); },
-  reset() { state.done = {}; saveState(); refreshHUD(); refreshInfoStatus(); }
+  reset() {
+    state.done = {}; saveState(); refreshHUD(); refreshInfoStatus();
+    if (attractionsRef) for (const s of SPOTS) attractionsRef.setLit(s.id, false);
+  }
 };
 
 /* ---------------- 渲染器 / 场景 / 相机 ---------------- */
@@ -63,6 +69,27 @@ const world = buildWorld();
 scene.add(world.group);
 const clickTargets = world.clickTargets.slice();
 pagoda.traverse(o => { if (o.isMesh) clickTargets.push(o); });
+
+/* Phase B1：五景点真模型替换石基座 + 月湖实时倒影 */
+const attractions = buildAttractions({ waterMesh: world.waterMesh, waterMat: world.waterMat });
+attractionsRef = attractions;
+scene.add(attractions.group);
+{
+  const pedMeshes = new Set();
+  for (const id of attractions.ids) {
+    const ped = world.pedestals[id];
+    if (!ped) continue;
+    ped.traverse(o => { if (o.isMesh) pedMeshes.add(o); });
+    world.group.remove(ped);
+  }
+  for (let i = clickTargets.length - 1; i >= 0; i--)
+    if (pedMeshes.has(clickTargets[i])) clickTargets.splice(i, 1);
+  clickTargets.push(...attractions.clickTargets);
+  // 初始点亮状态：存档为准；?alllit=1 为开发预览（不写存档）
+  const allLit = new URLSearchParams(window.location.search).get('alllit') === '1';
+  for (const id of attractions.ids)
+    attractions.setLit(id, allLit || !!state.done[id]);
+}
 
 /* ---------------- 光影（仿苹果地图夜景语言） ---------------- */
 scene.add(new THREE.HemisphereLight(0x9db8e8, 0x131c2a, 0.5));
@@ -121,7 +148,10 @@ const labelItems = SPOTS.map(s => {
   el.className = 'spot-label';
   el.textContent = s.name;
   labelsRoot.appendChild(el);
-  const anchorY = s.id === 'pagoda' ? 38.5 : s.y + 7;
+  const anchorY = s.id === 'pagoda' ? 38.5
+    : s.id === 'wheel' ? 38.5
+    : s.id === 'coaster' ? s.y + 13
+    : s.y + 7;
   return { spot: s, el, anchor: new THREE.Vector3(s.x, anchorY, s.z) };
 });
 let selectedId = null;
@@ -226,6 +256,7 @@ renderer.setAnimationLoop(() => {
     world.waterTex.offset.x += dt * 0.008;
     world.waterTex.offset.y += dt * 0.003;
   }
+  if (attractionsRef) attractionsRef.update(dt, t, perfStage);
   controls.update();
   renderer.render(scene, camera);
   updateLabels();
