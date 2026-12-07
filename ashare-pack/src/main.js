@@ -1,6 +1,6 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=5';
-import { createSoundController } from './sound.js?v=5';
-import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=5';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=6';
+import { createSoundController } from './sound.js?v=6';
+import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=6';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -223,11 +223,12 @@ function updateHud() {
   binderCountEl.textContent = `${kinds} / ${CARD_POOL.length}`;
   binderBtn.style.setProperty('--binder-pct', `${Math.round((kinds / CARD_POOL.length) * 100)}%`);
 
-  // 一行细状态条：当前包 · 库存 · 保底进度 · 图鉴计数（与动作按钮分离）
+  // 一行细状态条（居中排法）：当前包 · 库存 · 保底进度；图鉴计数由控制台典藏册入口承载，
+  // 状态条只放短字段，任何库存位数下都不截断（不用省略号硬截）
   const st = packSt();
   const ssrDue = st.sinceSSR >= 9;
-  const pityTxt = ssrDue ? '下一包必出 SSR+' : `SR保底 ${st.sinceSR}/3 · SSR保底 ${st.sinceSSR}/10`;
-  statusLineEl.textContent = `${PACK_THEMES[currentPackIndex].name} · 库存 ${st.inv} 包 · ${pityTxt} · 图鉴 ${kinds}/${CARD_POOL.length}`;
+  const pityTxt = ssrDue ? 'SSR保底 · 下一包必出' : `SR保底 ${st.sinceSR}/3 · SSR保底 ${st.sinceSSR}/10`;
+  statusLineEl.textContent = `${PACK_THEMES[currentPackIndex].name} · 库存 ${st.inv} 包 · ${pityTxt}`;
   statusLineEl.classList.toggle('due', ssrDue || st.sinceSR >= 2);
 
   const packCards = CARD_POOL.filter((c) => c.packId === currentPackId);
@@ -918,8 +919,12 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
   const newHtml = showNew ? `<span class="new-badge">NEW</span>` : `<span class="new-badge" hidden>NEW</span>`;
 
   if (cardDef.windowArt) {
-    // 版式（设计简报）：标题行（卡名+代码）→ 画窗 → 英雄数字半骑画窗右下 → 数据区（主行+副行）→ 底部收藏条
+    // ?v=6 分层版式（样卡同款骨架）：铭牌板（卡名+代码+档位徽章）→ 凹陷画窗（场景+浮起主体+分区闪膜）
+    // → 英雄数字半骑画窗右下 → 独立文字铭牌（主行+副行）→ 底部收藏条 → 框环全息。
+    // 标题行不再挂标签丸：风格在副行、规模在英雄数字、其余在详细介绍——标签只会顶出卡边（溢出根治）。
+    // 闪膜只挂画窗内（foil-holo/glare/clearcoat）与框环（frame-holo），文字铭牌与收藏条之上无任何闪膜层。
     const seriesName = (cardDef.packName || '').replace(/包$/, '');
+    const patternStyle = patternDataUri(cardDef.scenePattern).replace(/"/g, '&quot;');
     return (
       edges +
       back +
@@ -928,13 +933,18 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
       `<div class="card-title-row">` +
       `<b class="card-title">${cardDef.name}</b>` +
       (cardDef.code ? `<span class="card-code">${cardDef.code}</span>` : '') +
-      (cardDef.tag ? `<span class="card-tag">${cardDef.tag}</span>` : '') +
+      `<span class="tier-medal" aria-hidden="true">${cardDef.rarityLabel}</span>` +
       `</div>` +
-      `<div class="art-window"><img class="art-img fit-${cardDef.artFit}" src="${cardDef.fullArtImage}" alt="${cardDef.name}"><i class="art-vignette"></i><i class="art-floor-shadow"></i></div>` +
-      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.heroHtml || cardDef.hero}${cardDef.heroNote ? `<span class="hero-note">${cardDef.heroNote}</span>` : ''}</div>` : '') +
-      (cardDef.rarity === 'holo' ? `<i class="foil-reverse"></i>` : '') +
+      `<div class="art-window">` +
+      `<i class="win-pattern" style="background-image:${patternStyle}"></i>` +
+      `<i class="art-floor-shadow"></i>` +
+      `<div class="art-subject"><img class="art-img" src="${cardDef.fullArtImage}" alt="${cardDef.name}"></div>` +
+      `<i class="art-vignette"></i>` +
       `<i class="foil-holo"></i>` +
       `<i class="foil-glare"></i>` +
+      `<i class="foil-clearcoat"></i>` +
+      `</div>` +
+      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.heroHtml || cardDef.hero}${cardDef.heroNote ? `<span class="hero-note">${cardDef.heroNote}</span>` : ''}</div>` : '') +
       `<div class="card-plaque">` +
       (cardDef.faceMain ? `<p class="card-face-main">${cardDef.faceMain}</p>` : '') +
       (cardDef.faceSub ? `<p class="card-face-sub">${cardDef.faceSub}</p>` : '') +
@@ -944,7 +954,7 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
       `<span class="cc-series">A股风云录 · ${seriesName}</span>` +
       `<span class="cc-rarity"><i class="rarity-gems">${cardDef.rarityMark}</i>${cardDef.rarityLabel}</span>` +
       `</div>` +
-      `<i class="foil-clearcoat"></i>` +
+      `<i class="frame-holo"></i>` +
       `</div>`
     );
   }
@@ -1339,7 +1349,7 @@ function spawnShowcaseCard(def, foilLabel = null) {
   dismissShowcaseCard();
   const foilVariant = FOIL_VARIANTS.find((f) => f.label === foilLabel) || null;
   const el = document.createElement('div');
-  el.className = `card rarity-${def.rarity} kind-${def.kind || 'misc'} settled revealed front-visible${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
+  el.className = `card showcase-card rarity-${def.rarity} kind-${def.kind || 'misc'} settled revealed front-visible${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
   el.style.setProperty('--card-frame-bg', def.frameBg);
   el.style.setProperty('--card-plaque-bg', def.plaqueBg || 'rgba(20, 20, 28, 0.92)');
   el.style.setProperty('--card-edge-color', def.edgeColor);

@@ -2,7 +2,7 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=5';
+import { PACKS, CARDS } from './cards-data.js?v=6';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -82,6 +82,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const svgUri = (svg) => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 
 // —— 金属纪念章（游资）：多层金属环 + 压纹浮雕字 + 镜面高光 ——
+// ?v=6 分层版：去掉整幅底色矩形，徽章本体浮在画窗场景之上（投影/倒影由卡面层承担）
 function medallionSVG(char, topText, bottomText) {
   const dots = Array.from({ length: 24 }, (_, i) => {
     const a = (i / 24) * Math.PI * 2;
@@ -89,12 +90,10 @@ function medallionSVG(char, topText, bottomText) {
   }).join('');
   return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0%" stop-color="#26282f"/><stop offset="55%" stop-color="#131419"/><stop offset="100%" stop-color="#060709"/></radialGradient>
     <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7dc8f"/><stop offset=".28" stop-color="#a87c22"/><stop offset=".52" stop-color="#ffeeb4"/><stop offset=".76" stop-color="#8a5f13"/><stop offset="1" stop-color="#e9c766"/></linearGradient>
     <radialGradient id="disc" cx="38%" cy="30%" r="85%"><stop offset="0%" stop-color="#5c4a22"/><stop offset="45%" stop-color="#3a2d12"/><stop offset="100%" stop-color="#191104"/></radialGradient>
     <linearGradient id="charG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#e9c766"/><stop offset=".55" stop-color="#9a7420"/><stop offset="1" stop-color="#f4dc8d"/></linearGradient>
   </defs>
-  <rect width="320" height="300" fill="url(#bg)"/>
   <ellipse cx="160" cy="252" rx="104" ry="13" fill="#000" opacity="0.55"/>
   <ellipse cx="160" cy="248" rx="86" ry="9" fill="#e9c766" opacity="0.07"/>
   <text x="160" y="34" text-anchor="middle" font-size="14" letter-spacing="7" fill="#c9ab5e" font-family="serif">${esc(topText)}</text>
@@ -116,11 +115,9 @@ function diamondSVG() {
   const facet = (pts, c1, c2, op = 1) => `<polygon points="${pts}" fill="url(#df)" fill-opacity="${op}"/>`;
   return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="80%"><stop offset="0%" stop-color="#1d2735"/><stop offset="60%" stop-color="#0d1219"/><stop offset="100%" stop-color="#05070a"/></radialGradient>
     <linearGradient id="df" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9fc6e8"/></linearGradient>
     <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#bfe0ff" stop-opacity="0.5"/><stop offset="100%" stop-color="#bfe0ff" stop-opacity="0"/></radialGradient>
   </defs>
-  <rect width="320" height="300" fill="url(#bg)"/>
   <ellipse cx="160" cy="150" rx="130" ry="105" fill="url(#glow)"/>
   <ellipse cx="160" cy="238" rx="88" ry="10" fill="#000" opacity="0.55"/>
   <g stroke="#eaf6ff" stroke-opacity="0.55" stroke-width="1.1">
@@ -210,6 +207,132 @@ function quotePlaqueSVG(quote) {
 </svg>`;
 }
 
+/* ================= ?v=6 分层主体（浮在画窗场景之上的实体物件） ================= */
+const svgInner = (svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
+function hashStr(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+// —— 量化：立体柱阵（金属玻璃 3D 柱 + 发光曲线穿过，立于透视地面） ——
+function barsSVG(id) {
+  let seed = hashStr(id);
+  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) / 16777216; };
+  const baseY = 252, x0 = 46, step = 33, bw = 21, dx = 8, dy = -7;
+  let bars = '', tops = [];
+  for (let i = 0; i < 7; i++) {
+    const h = Math.min(172, 42 + rnd() * 58 + i * 13);
+    const x = x0 + i * step, y = baseY, top = y - h;
+    tops.push(`${(x + bw / 2 + dx / 2).toFixed(1)},${(top + dy - 7).toFixed(1)}`);
+    bars +=
+      `<polygon points="${x + bw},${top} ${x + bw + dx},${top + dy} ${x + bw + dx},${y + dy} ${x + bw},${y}" fill="url(#bSide)"/>` +
+      `<polygon points="${x},${top} ${x + dx},${top + dy} ${x + bw + dx},${top + dy} ${x + bw},${top}" fill="url(#bTop)"/>` +
+      `<rect x="${x}" y="${top}" width="${bw}" height="${h}" fill="url(#bFront)"/>` +
+      `<rect x="${x + 2.5}" y="${top + 4}" width="3.4" height="${Math.max(0, h - 10)}" fill="#dff4ff" opacity="0.30"/>`;
+  }
+  const dots = tops.map((p) => { const [cx, cy] = p.split(','); return `<circle cx="${cx}" cy="${cy}" r="3.1" fill="#eafaff" stroke="#57c8ff" stroke-width="1.2"/>`; }).join('');
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <linearGradient id="bFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd4ff"/><stop offset=".45" stop-color="#2f83d6"/><stop offset="1" stop-color="#123f6b"/></linearGradient>
+    <linearGradient id="bTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eafaff"/><stop offset="1" stop-color="#8fc8f2"/></linearGradient>
+    <linearGradient id="bSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e629f"/><stop offset="1" stop-color="#0b2c4e"/></linearGradient>
+    <radialGradient id="bFloor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity="0.55"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="160" cy="258" rx="126" ry="12" fill="url(#bFloor)"/>
+  <polygon points="26,254 294,254 262,212 58,212" fill="#6fc3ff" opacity="0.05"/>
+  <g stroke="#6fc3ff" stroke-opacity="0.16"><path d="M26 254 H294 M44 233 H276 M58 212 H262 M58 212 L26 254 M262 212 L294 254 M112 212 L96 254 M160 212 V254 M208 212 L224 254"/></g>
+  ${bars}
+  <polyline points="${tops.join(' ')}" fill="none" stroke="#9fe8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+  <polyline points="${tops.join(' ')}" fill="none" stroke="#cfeeff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  ${dots}
+  <g fill="#bfe9ff"><circle cx="52" cy="66" r="1.8" opacity="0.7"/><circle cx="96" cy="40" r="1.3" opacity="0.5"/><circle cx="238" cy="52" r="1.6" opacity="0.6"/><circle cx="276" cy="88" r="1.2" opacity="0.45"/><circle cx="196" cy="30" r="1.1" opacity="0.4"/></g>
+</svg>`;
+}
+
+// —— 黑话：錾刻立体字招牌（多层挤出 + 金面 + 落地长影；关灯吃面配蜡烛道具） ——
+function signSVG(term, withCandle) {
+  const fs = term.length > 5 ? 46 : term.length > 3 ? 58 : 78;
+  const y = 168;
+  const layers = [9, 7.2, 5.4, 3.6, 1.8].map((o) =>
+    `<text x="160" y="${y + o}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#171106">${esc(term)}</text>`).join('');
+  const candle = withCandle
+    ? `<ellipse cx="272" cy="248" rx="20" ry="4.6" fill="#000" opacity="0.45"/>
+       <circle cx="272" cy="216" r="17" fill="#ffb340" opacity="0.16"/>
+       <rect x="265" y="222" width="14" height="24" rx="3.5" fill="#e9dfc8"/>
+       <rect x="265" y="222" width="14" height="7" rx="3.5" fill="#fff6e0"/>
+       <path d="M272 206 c4.4 6.4 4.4 10.6 0 14.4 c-4.4 -3.8 -4.4 -8 0 -14.4 Z" fill="#ffca5f"/>
+       <path d="M272 211 c2 3 2 5.4 0 7.6 c-2 -2.2 -2 -4.6 0 -7.6 Z" fill="#fff3c4"/>`
+    : '';
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6da"/><stop offset=".48" stop-color="#e3cd8d"/><stop offset=".55" stop-color="#9a8148"/><stop offset="1" stop-color="#c9ae67"/></linearGradient>
+    <radialGradient id="sFloor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity="0.55"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <filter id="sBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
+  </defs>
+  <ellipse cx="160" cy="250" rx="120" ry="11" fill="url(#sFloor)"/>
+  <text x="188" y="252" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.30" filter="url(#sBlur)" transform="skewX(-38)">${esc(term)}</text>
+  ${layers}
+  <text x="160" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#sg)">${esc(term)}</text>
+  <text x="160" y="${y - 1.6}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#fff" opacity="0.20">${esc(term)}</text>
+  <rect x="${160 - fs * term.length * 0.36}" y="196" width="${fs * term.length * 0.72}" height="5" rx="2.5" fill="#0c0d10"/>
+  <rect x="${160 - fs * term.length * 0.36}" y="196" width="${fs * term.length * 0.72}" height="1.6" rx="0.8" fill="#e9c766" opacity="0.55"/>
+  ${candle}
+  <text x="160" y="282" text-anchor="middle" font-size="12" letter-spacing="5" fill="#9a917a">股 市 黑 话 · 典 故 词 条</text>
+</svg>`;
+}
+
+// —— 语录：引文碑（圆顶石碑 + 底座 + 浮雕大引号，原话刻于碑面） ——
+function tabletSVG(quote) {
+  const per = quote.length > 20 ? 8 : quote.length > 10 ? 7 : 5;
+  const lines = wrapQuote(quote, per);
+  const fs = quote.length > 20 ? 26 : quote.length > 10 ? 30 : 36;
+  const y0 = 168 - ((lines.length - 1) * fs * 1.3) / 2 + fs * 0.36;
+  const tspans = lines.map((ln, i) => `<text x="160" y="${(y0 + i * fs * 1.3).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#tg)">${esc(ln)}</text>`).join('');
+  const arch = (dx, dy) => `M${96 + dx},${250 + dy} L${96 + dx},${98 + dy} Q${96 + dx},${46 + dy} ${160 + dx},${46 + dy} Q${224 + dx},${46 + dy} ${224 + dx},${98 + dy} L${224 + dx},${250 + dy} Z`;
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <linearGradient id="tStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d45"/><stop offset=".55" stop-color="#22242a"/><stop offset="1" stop-color="#141519"/></linearGradient>
+    <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dd"/><stop offset=".55" stop-color="#e6c87e"/><stop offset="1" stop-color="#a37f35"/></linearGradient>
+    <radialGradient id="tFloor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity="0.6"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="160" cy="270" rx="108" ry="10" fill="url(#tFloor)"/>
+  <path d="${arch(7, 5)}" fill="#0c0d10"/>
+  <path d="${arch(0, 0)}" fill="url(#tStone)" stroke="#ffffff" stroke-opacity="0.14"/>
+  <path d="M104,244 L104,100 Q104,56 160,56 Q216,56 216,100 L216,244 Z" fill="none" stroke="#d8b36a" stroke-opacity="0.38" stroke-width="1.2"/>
+  <text x="112" y="106" font-size="42" fill="#d8b36a" opacity="0.5" font-family="serif">“</text>
+  ${tspans}
+  <text x="160" y="234" text-anchor="middle" font-size="10.5" letter-spacing="4" fill="#8f8574">股 民 原 声 · 名 场 面</text>
+  <rect x="84" y="248" width="152" height="15" rx="3" fill="#101114"/>
+  <rect x="84" y="248" width="152" height="2" fill="#d8b36a" opacity="0.5"/>
+</svg>`;
+}
+
+// —— 语录熊猫头：梗图相片（双张叠放的带光泽相片，用户特批梗图本体保留） ——
+function photoSVG(pandaKey) {
+  const inner = svgInner(pandaSVG(pandaKey));
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <radialGradient id="pFloor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity="0.55"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pGloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.20"/><stop offset=".42" stop-color="#fff" stop-opacity="0.03"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.08"/></linearGradient>
+  </defs>
+  <ellipse cx="160" cy="266" rx="110" ry="10" fill="url(#pFloor)"/>
+  <g transform="rotate(6 160 150)">
+    <rect x="76" y="36" width="172" height="226" rx="3" fill="#cfc9ba"/>
+    <rect x="88" y="48" width="148" height="150" fill="#20241f"/>
+  </g>
+  <g transform="rotate(-4 160 150)">
+    <rect x="70" y="30" width="180" height="234" rx="3" fill="#f8f5ee"/>
+    <rect x="70" y="30" width="180" height="234" rx="3" fill="none" stroke="#000" stroke-opacity="0.14"/>
+    <svg x="82" y="44" width="156" height="133" viewBox="0 0 200 170">${inner}</svg>
+    <rect x="82" y="188" width="156" height="2" fill="#000" opacity="0.05"/>
+    <rect x="70" y="30" width="180" height="234" rx="3" fill="url(#pGloss)"/>
+    <rect x="88" y="22" width="52" height="15" rx="2" transform="rotate(-7 114 29)" fill="#f0e6b8" opacity="0.8"/>
+    <rect x="182" y="22" width="52" height="15" rx="2" transform="rotate(6 208 29)" fill="#f0e6b8" opacity="0.8"/>
+  </g>
+</svg>`;
+}
+
 /* ---- 战法形态图（数据示意K线，非卡通） ---- */
 function candleScene(candles, extras = '') {
   const W = 320, H = 196, padL = 18, padR = 14, padT = 16, padB = 14;
@@ -242,6 +365,31 @@ function diagramSVG(key) {
     chaodi: () => candleScene([[0.86, 0.7], [0.7, 0.55], [0.55, 0.4], [0.4, 0.25], [0.25, 0.14]], '<path d="M268 130 L292 158 M292 138 V158 H272" stroke="#ff8f98" stroke-width="3.4" fill="none"/>'),
   };
   return (M[key] || M.stairs)();
+}
+
+// —— 战法：沙盘推演盘（形态图嵌在描金推演板上，立于底座） ——
+function sandTableSVG(diagramKey) {
+  const scene = svgInner(diagramSVG(diagramKey));
+  return `<svg viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs>
+    <radialGradient id="stFloor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#000" stop-opacity="0.58"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="160" cy="272" rx="112" ry="10" fill="url(#stFloor)"/>
+  <rect x="86" y="216" width="13" height="12" fill="#141519"/>
+  <rect x="221" y="216" width="13" height="12" fill="#141519"/>
+  <rect x="42" y="26" width="236" height="198" rx="9" fill="#0a0c10"/>
+  <rect x="42" y="26" width="236" height="198" rx="9" fill="none" stroke="#c9a44e" stroke-width="2.2"/>
+  <rect x="50" y="34" width="220" height="182" rx="6" fill="none" stroke="#c9a44e" stroke-opacity="0.32"/>
+  <g transform="translate(56,45) scale(0.65)">${scene}</g>
+  <polyline points="70,200 106,200 106,187 142,187 142,174 178,174 178,161 214,161 214,148 250,148" fill="none" stroke="#e9c766" stroke-width="2.4" stroke-linejoin="round"/>
+  <g fill="#e9c766"><circle cx="106" cy="187" r="2.6"/><circle cx="142" cy="174" r="2.6"/><circle cx="178" cy="161" r="2.6"/><circle cx="214" cy="148" r="2.6"/></g>
+  <polygon points="56,240 264,240 246,226 74,226" fill="#2b2e36"/>
+  <polygon points="56,240 264,240 246,226 74,226" fill="none" stroke="#c9a44e" stroke-opacity="0.4"/>
+  <rect x="54" y="240" width="212" height="26" fill="#241207"/>
+  <rect x="54" y="240" width="212" height="26" fill="none" stroke="#000" stroke-opacity="0.5"/>
+  <rect x="54" y="240" width="212" height="2" fill="#e9c766" opacity="0.5"/>
+  <text x="160" y="257" text-anchor="middle" font-size="11.5" letter-spacing="6" fill="#c9a44e">形 态 推 演</text>
+</svg>`;
 }
 
 /* ---- 熊猫头表情包（用户特批例外：梗图本体按原样子还原） ---- */
@@ -291,22 +439,26 @@ const MEDAL_CHAR = {
 };
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 
+/* ?v=6 分层主体：六类主体各自是「立在画窗台面上的实体物件」，画窗场景由卡面 CSS 按 kind 着色，
+   主体 SVG 透明底（除妖股 K 线与战法沙盘自带板面），投影/倒影由卡面层承担 */
+const SCENE_PATTERN = { yaogu: 'kline', youzi: 'guilloche', egg: 'guilloche', lianghua: 'grid', zhanfa: 'steps', heihua: 'wave', yulu: 'quote' };
 function artFor(c) {
   switch (c.kind) {
-    case 'yaogu': return { svg: c.chart, vb: '0 0 320 196', fit: 'contain' };
-    case 'youzi': return { svg: medallionSVG(MEDAL_CHAR[c.id] || c.name[0], '江 湖 传 说', '席 位 · 传 说'), vb: '0 0 320 300', fit: 'cover' };
+    // 妖股 K 线剥掉数据自带的不透明底板矩形，蜡烛直接浮在画窗墨蓝黑场景上（同案卡）
+    case 'yaogu': return { svg: String(c.chart || '').replace(/<rect x="0" y="0" width="320" height="196" fill="#0d1117"\/>/, ''), vb: '0 0 320 196', fit: 'contain' };
+    case 'youzi': return { svg: medallionSVG(MEDAL_CHAR[c.id] || c.name[0], '江 湖 传 说', '席 位 · 传 说'), vb: '0 0 320 300', fit: 'contain' };
     case 'egg':
       return c.id === 'egg-lidaxiao'
-        ? { svg: diamondSVG(), vb: '0 0 320 300', fit: 'cover' }
-        : { svg: medallionSVG('牛', '抖 音 名 场 面', '段 子 · 本 人'), vb: '0 0 320 300', fit: 'cover' };
-    case 'lianghua': return { svg: chromeWordSVG(c.name, 'QUANT · ' + (c.founded || '')), vb: '0 0 320 300', fit: 'cover' };
-    case 'zhanfa': return { svg: diagramSVG(c.diagram), vb: '0 0 320 196', fit: 'contain' };
-    case 'heihua': return { svg: plateWordSVG(c.name), vb: '0 0 320 300', fit: 'cover' };
+        ? { svg: diamondSVG(), vb: '0 0 320 300', fit: 'contain' }
+        : { svg: medallionSVG('牛', '抖 音 名 场 面', '段 子 · 本 人'), vb: '0 0 320 300', fit: 'contain' };
+    case 'lianghua': return { svg: barsSVG(c.id), vb: '0 0 320 300', fit: 'contain' };
+    case 'zhanfa': return { svg: sandTableSVG(c.diagram), vb: '0 0 320 300', fit: 'contain' };
+    case 'heihua': return { svg: signSVG(c.name, c.name === '关灯吃面'), vb: '0 0 320 300', fit: 'contain' };
     case 'yulu':
       return c.form === 'panda'
-        ? { svg: pandaSVG(c.panda), vb: '0 0 200 170', fit: 'contain' }
-        : { svg: quotePlaqueSVG(c.quote), vb: '0 0 320 300', fit: 'cover' };
-    default: return { svg: plateWordSVG(c.name), vb: '0 0 320 300', fit: 'cover' };
+        ? { svg: photoSVG(c.panda), vb: '0 0 320 300', fit: 'contain' }
+        : { svg: tabletSVG(c.quote), vb: '0 0 320 300', fit: 'contain' };
+    default: return { svg: signSVG(c.name, false), vb: '0 0 320 300', fit: 'contain' };
   }
 }
 
@@ -487,6 +639,7 @@ export const CARD_POOL = CARDS.map((c) => {
     windowBg: t.windowBg,
     edgeColor: t.edgeColor,
     windowArt: true,
+    scenePattern: SCENE_PATTERN[c.kind] || 'guilloche',
     artFit: art.fit,
     artSvg: art.svg,
     artVB: art.vb,

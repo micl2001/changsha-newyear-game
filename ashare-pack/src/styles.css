@@ -3561,3 +3561,382 @@ body.lite-carousel .lite-hint-label {
   color: rgba(232, 228, 218, 0.85);
   white-space: nowrap;
 }
+
+/* ================= 16 · ?v=6 全量分层 + 主页收尾 =================
+   卡面：样卡四层骨架全量落地（框体/凹陷画窗/浮起主体/独立文字板）+ 闪膜分区重挂；
+   主页：日间舞台补层次、状态条居中、典藏册回归原版 Binder 语言。 */
+
+/* ---- 16.1 卡面真 3D 层级链 ---- */
+.card-face {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+/* preserve-3d 下 backface 在个别浏览器不可靠：用引擎已有的 front-visible 状态类兜底，
+   未翻开时正面整层隐藏、翻正后背面整层隐藏，杜绝镜像透出 */
+.card:not(.front-visible) .card-face { visibility: hidden; }
+.card.front-visible .card-back { visibility: hidden; }
+/* 卡纸颗粒压到铭牌之下（z=1px），只在框面与画窗边缘透出 */
+.card-face::after { transform: translateZ(1px); }
+
+/* ---- 16.2 铭牌板：独立实色板 + 档位徽章 ---- */
+.card-title-row {
+  top: 3.4%;
+  align-items: center;
+  padding: 1.7cqw 3cqw;
+  border-radius: 2.2cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.16)),
+    var(--card-plaque-bg, rgba(20, 20, 28, 0.94));
+  border: 1px solid rgba(0, 0, 0, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+  transform: translateZ(11px);
+}
+.card-title-row .card-code { margin-left: 0; }
+.tier-medal {
+  margin-left: auto;
+  flex: none;
+  width: 8.4cqw;
+  height: 8.4cqw;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Arial Narrow", "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 3.8cqw;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(160deg, var(--pin-metal), color-mix(in srgb, var(--pin-metal) 52%, #000));
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 2px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+.card.rarity-holo .tier-medal,
+.card.rarity-ultra .tier-medal,
+.card.rarity-secret .tier-medal {
+  color: #33270a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* ---- 16.3 画窗：凹陷场景（按 kind 着色）+ 浮起主体 ---- */
+.art-window {
+  overflow: visible;
+  transform: translateZ(3px);
+  transform-style: preserve-3d;
+}
+.card.kind-yaogu .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(38, 84, 140, 0.50) 0%, rgba(16, 32, 56, 0) 55%),
+    linear-gradient(180deg, #060a14 0%, #0a1220 52%, #0d1830 100%);
+}
+.card.kind-youzi .art-window,
+.card.kind-egg .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(150, 110, 220, 0.26) 0%, rgba(40, 24, 80, 0) 55%),
+    linear-gradient(180deg, #0d0a18 0%, #120d24 52%, #17102b 100%);
+}
+.card.kind-lianghua .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(60, 160, 255, 0.30) 0%, rgba(16, 48, 96, 0) 55%),
+    linear-gradient(180deg, #050d18 0%, #081426 52%, #0a1a30 100%);
+}
+.card.kind-zhanfa .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(255, 170, 60, 0.20) 0%, rgba(80, 48, 8, 0) 55%),
+    linear-gradient(180deg, #0e0a06 0%, #140e07 52%, #1a1208 100%);
+}
+.card.kind-heihua .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(50, 220, 170, 0.15) 0%, rgba(10, 60, 44, 0) 55%),
+    linear-gradient(180deg, #060d0b 0%, #08120e 52%, #0b1712 100%);
+}
+.card.kind-yulu .art-window {
+  background:
+    radial-gradient(130% 90% at 50% 108%, rgba(255, 120, 160, 0.17) 0%, rgba(70, 20, 44, 0) 55%),
+    linear-gradient(180deg, #100710 0%, #150a12 52%, #1c0b16 100%);
+}
+.win-pattern {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-repeat: repeat;
+  opacity: 0.055;
+  pointer-events: none;
+}
+.art-subject {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(13px);
+  display: grid;
+  place-items: center;
+  padding: 2.5% 3.5%;
+  filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+.art-window .art-subject img.art-img {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-box-reflect: below 0px linear-gradient(transparent 58%, rgba(255, 255, 255, 0.15));
+}
+.art-window .art-floor-shadow {
+  left: 20%;
+  right: 20%;
+  bottom: 3.5%;
+}
+
+/* ---- 16.4 闪膜分区：只覆画窗与框环，不覆文字铭牌与收藏条 ---- */
+.art-window .foil-holo {
+  border-radius: 2.6cqw;
+  -webkit-mask: radial-gradient(115% 100% at 50% 50%, transparent 52%, #000 88%);
+  mask: radial-gradient(115% 100% at 50% 50%, transparent 52%, #000 88%);
+  opacity: calc(var(--hyp) * 0.85);
+}
+.card.rarity-ultra .art-window .foil-holo { opacity: calc(var(--hyp) * 0.95); }
+.card.rarity-secret .art-window .foil-holo { opacity: calc(var(--hyp) * 1); }
+.card.rarity-rare .art-window .foil-holo { opacity: calc(var(--hyp) * 0.45); }
+.card.rarity-rare .art-window .foil-holo::after { display: none; }
+.card.rarity-common .art-window .foil-holo {
+  inset: 0;
+  border-radius: 2.6cqw;
+  -webkit-mask: var(--holo-glitter) 0 0 / 112px 112px;
+  mask: var(--holo-glitter) 0 0 / 112px 112px;
+  opacity: calc(var(--hyp) * 0.55);
+}
+.card.variant-reverse .art-window .foil-holo { opacity: calc(var(--hyp) * 0.3); }
+.art-window .foil-glare,
+.art-window .foil-clearcoat { border-radius: 2.6cqw; }
+/* 框环全息：只在金属框环一圈流动（content-box 遮罩挖空卡心） */
+.frame-holo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3cqw;
+  background: var(--holo-rainbow) calc(var(--px) * 1%) calc(var(--py) * 1%) / 220% 220%;
+  mix-blend-mode: color-dodge;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+}
+.card.rarity-rare .frame-holo { opacity: calc(var(--hyp) * 0.22); }
+.card.rarity-holo .frame-holo { opacity: calc(0.05 + var(--hyp) * 0.50); }
+.card.rarity-ultra .frame-holo { opacity: calc(0.08 + var(--hyp) * 0.62); }
+.card.rarity-secret .frame-holo { opacity: calc(0.10 + var(--hyp) * 0.70); }
+.card.variant-reverse .frame-holo { opacity: calc(0.14 + var(--hyp) * 0.60); }
+.card.rarity-ultra .frame-holo::after,
+.card.rarity-secret .frame-holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  -webkit-mask: var(--holo-glitter) 0 0 / 140px 140px;
+  mask: var(--holo-glitter) 0 0 / 140px 140px;
+  filter: brightness(1.85);
+}
+
+/* ---- 16.5 英雄数字去盒子（样卡同款金字）+ 文字板浮起 ---- */
+.card-hero-num {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding-right: 0.6cqw;
+  transform: translateZ(24px);
+}
+.card.kind-yaogu .card-hero-num {
+  background: linear-gradient(180deg, #fff8dd 8%, #ffd454 42%, #e39a12 74%, #ffe98f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.45));
+}
+.card-plaque {
+  transform: translateZ(9px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.16)),
+    var(--card-plaque-bg, rgba(20, 20, 28, 0.94));
+  border: 1px solid rgba(0, 0, 0, 0.60);
+  border-radius: 2.2cqw;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 9px rgba(0, 0, 0, 0.42);
+  padding: 2.6cqw 3.2cqw;
+}
+.card-collect-row { transform: translateZ(9px); }
+.new-badge,
+.foil-stamp { transform: translateZ(26px); }
+
+/* ---- 16.6 性能降级（仅扇形态，检视/展示卡保全层） ---- */
+body.lite-carousel .card:not(.showcase-card) .art-subject { transform: translateZ(7px); }
+body.lite-carousel .card:not(.showcase-card) .art-img { -webkit-box-reflect: none; }
+body.lite-carousel .card:not(.showcase-card) .card-hero-num { transform: translateZ(14px); }
+body.lite-carousel .card:not(.showcase-card) .card-title-row { transform: translateZ(7px); }
+body.lite-carousel .card:not(.showcase-card) .card-plaque,
+body.lite-carousel .card:not(.showcase-card) .card-collect-row { transform: translateZ(5px); }
+
+/* ---- 16.7 日间舞台补层次：地面 + 光池 + 地平线（夜间不动） ---- */
+html[data-studio-light="day"] {
+  --ground-shadow-bg: radial-gradient(closest-side, rgba(18, 24, 20, 0.48), rgba(18, 24, 20, 0.17) 58%, transparent);
+}
+html[data-studio-light="day"] .stage-backdrop-css::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
+  background:
+    radial-gradient(54% 62% at 50% 34%, rgba(255, 255, 255, 0.60), transparent 70%),
+    linear-gradient(180deg, rgba(110, 118, 145, 0) 0%, rgba(110, 118, 145, 0.15) 36%, rgba(84, 92, 120, 0.30) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70);
+  pointer-events: none;
+}
+
+/* ---- 16.8 状态条居中（原版 HUD 排法，不截断） ---- */
+.status-strip {
+  margin-left: 0;
+  max-width: calc(100vw - 24px);
+  overflow: visible;
+  text-overflow: clip;
+  text-align: center;
+}
+
+/* ---- 16.9 典藏册回归原版 Binder 语言 ---- */
+.console-actions { display: flex; align-items: center; gap: 5px; }
+.console-item {
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #f4f5f3;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), scale 0.16s var(--ease-out);
+}
+button.console-item:active { scale: 0.97; }
+.console-meta { display: flex; flex-direction: column; line-height: 1.15; }
+.console-kicker {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(233, 236, 244, 0.55);
+}
+.console-val { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.binder-icon { flex: none; opacity: 0.9; }
+.binder-bar {
+  width: 28px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.binder-bar > i {
+  display: block;
+  height: 100%;
+  width: var(--binder-pct, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c79a35, #ffd968);
+  transition: width 0.35s var(--ease-out);
+}
+@media (max-width: 720px) {
+  .console-dock { flex-wrap: wrap; justify-content: center; border-radius: 22px; }
+}
+.binder-sheet {
+  height: auto;
+  max-height: min(85dvh, 780px);
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(216, 164, 60, 0.13), transparent 72%),
+    linear-gradient(180deg, #12100d 0%, #0a0906 100%);
+}
+.binder-head {
+  flex-wrap: nowrap;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.binder-reset,
+.binder-close {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.binder-reset {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(235, 230, 218, 0.68);
+  text-shadow: none;
+}
+.binder-close {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  text-shadow: none;
+}
+.binder-viewtabs { padding: 14px 24px 0; }
+.view-tab {
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+  color: rgba(240, 243, 249, 0.85);
+  padding: 7px 16px;
+}
+.view-tab.on {
+  background: linear-gradient(180deg, rgba(255, 217, 110, 0.22), rgba(255, 180, 60, 0.12));
+  border-color: rgba(255, 212, 84, 0.55);
+  color: #ffe9a8;
+  box-shadow: none;
+}
+.binder-tabs { padding: 12px 24px 0; }
+.binder-tab {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+.binder-tab.on {
+  background: linear-gradient(180deg, rgba(255, 217, 110, 0.22), rgba(255, 180, 60, 0.12));
+  border-color: rgba(255, 212, 84, 0.55);
+  color: #ffe9a8;
+  box-shadow: none;
+}
+.binder-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+  padding: 20px 24px 26px;
+}
+.binder-slot.empty {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 60%),
+    linear-gradient(160deg, #181b29, #10121c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.binder-history-view { padding: 16px 24px 24px; }
+@media (max-width: 720px) {
+  .binder-grid { grid-template-columns: repeat(2, 1fr); padding: 14px; gap: 10px; }
+  .binder-head { padding: 16px 16px 12px; }
+  .binder-viewtabs { padding: 12px 14px 0; }
+  .binder-tabs { padding: 10px 14px 2px; }
+  .binder-history-view { padding: 12px 14px 18px; }
+}
