@@ -23,6 +23,31 @@
    （沿用圣诞版已在真机验证过的 id 并集过滤写法）。
    ============================================================ */
 
+/* ---------- 诊断条（n2 临时）：把运行时错误露到页面上 ----------
+   真机无控制台，错误写进角标下方的 #diag 供肉眼读取；
+   #diag 不存在时全部写入静默跳过。定位完问题后整段可删。 */
+function diagWrite(text){
+  try{
+    const el = document.getElementById("diag");
+    if(!el) return;
+    const line = document.createElement("div");
+    line.textContent = String(text == null ? "" : text);
+    el.appendChild(line);
+    while(el.children.length > 4) el.removeChild(el.firstChild);
+  }catch(_){}
+}
+window.addEventListener("error", ev => {
+  let msg = (ev && ev.message) || "unknown error";
+  if(ev && ev.filename)
+    msg += " @" + String(ev.filename).split("/").pop() + ":" + (ev.lineno || 0);
+  diagWrite("⚠ " + String(msg).slice(0, 160));
+});
+window.addEventListener("unhandledrejection", ev => {
+  const r = ev && ev.reason;
+  const msg = (r && r.message) || String(r || "unhandled rejection");
+  diagWrite("⚠ " + String(msg).slice(0, 160));
+});
+
 const MAP_BBOX = [[112.88, 28.12], [113.09, 28.28]];
 const CORE_POLY = [[112.955, 28.175], [112.995, 28.175], [112.995, 28.215],
   [112.955, 28.215], [112.955, 28.175]];
@@ -160,9 +185,25 @@ const mapReady = new Promise(resolve => {
       attributionControl: { compact: true },
       dragRotate: true, pitchWithRotate: true, touchPitch: true
     });
-    navMap.on("load", () => { mapOK = true; resolve(navMap); });
-    navMap.on("error", () => { /* 单个瓦片/样式错误不弹窗，地图保持可用 */ });
-  }catch(e){ resolve(null); }
+    navMap.on("load", () => { mapOK = true; diagWrite("地图已加载"); resolve(navMap); });
+    let tileErrCount = 0;
+    navMap.on("error", e => {
+      /* 单个瓦片/样式错误不弹窗，但记进诊断条（最多 3 条防刷屏） */
+      if(tileErrCount >= 3) return;
+      tileErrCount++;
+      const m = (e && e.error && e.error.message) || "map error";
+      diagWrite("🧱 " + String(m).slice(0, 160));
+    });
+    let idleLogged = false;
+    navMap.on("idle", () => {
+      if(idleLogged) return;
+      idleLogged = true;
+      diagWrite("首帧渲染完成");
+    });
+  }catch(e){
+    diagWrite("❌ " + String((e && e.message) || e).slice(0, 160));
+    resolve(null);
+  }
 });
 
 window.MapBase = {
