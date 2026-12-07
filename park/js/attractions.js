@@ -889,6 +889,195 @@ function buildCoaster(spot) {
       trainCars[i].position.copy(p).addScaledVector(nor, 0.16);
     }
   }
+  /* ---- 纸龙（龙灯）：盘踞轨道环抱的丘顶中央，与过山车共用点亮状态 ----
+   * 两级石台嵌进丘顶坡面；龙身 44 节沿样条盘旋两圈半渐收，节间环箍、
+   * 背鳍、逐节随机透光（纸灯质感）；龙头在南侧昂起朝园心戏珠。
+   * 波动由主循环 animT 驱动（t 参数），降级冻结时 animT 不推进，与摩天轮同路。 */
+  const dragon = new THREE.Group();
+  dragon.name = 'paperDragon';
+  grp.add(dragon);
+  const drand = mulberry32(20270214);
+  const PLAT = 15.8; // 石台顶面（丘心高 15，台面略高出坡面）
+  const dStone = [], dRock = [];
+  dStone.push(paint(cylAt(13.2, 14.2, 3.6, 40, 0, 13.2, 0), 0x767b82, stoneNoise));
+  dStone.push(paint(cylAt(10.8, 11.8, 1.7, 36, 0, 14.95, 0), 0x84898f, stoneNoise));
+  {
+    const rim = new THREE.TorusGeometry(10.8, 0.1, 6, 48);
+    rim.rotateX(Math.PI / 2);
+    rim.translate(0, PLAT - 0.04, 0);
+    dStone.push(paint(rim, 0x6d7278, stoneNoise));
+  }
+  function rockGeo(r, x, y, z, seed) {
+    const g = new THREE.IcosahedronGeometry(r, 1);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const j = 1 + 0.16 * Math.sin(pos.getX(i) * 5.1 + seed) * Math.cos(pos.getZ(i) * 4.3 + seed * 2);
+      pos.setXYZ(i, pos.getX(i) * j, pos.getY(i) * j * 0.82, pos.getZ(i) * j);
+    }
+    g.computeVertexNormals();
+    g.translate(x, y, z);
+    return paint(g, 0x707880, stoneNoise);
+  }
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * Math.PI * 2 + 0.4;
+    dRock.push(rockGeo(0.8 + drand() * 0.8, Math.cos(a) * 12.1, 14.75, Math.sin(a) * 12.1, k * 1.7));
+  }
+  dRock.push(rockGeo(2.0, 8.9, PLAT + 0.75, 0.4, 3.1));   // 尾下垫石
+  dRock.push(rockGeo(1.1, -6.4, PLAT + 0.3, -6.2, 5.9));  // 台面点缀石
+  dragon.add(new THREE.Mesh(mergeGeos(dStone), regStruct(rec, stdMat({ roughness: 0.95 }))));
+  dragon.add(new THREE.Mesh(mergeGeos(dRock), regStruct(rec, stdMat({ roughness: 1, flatShading: true }))));
+  // 龙身样条：尾起东侧，盘旋渐收，颈部在南侧（+Z，朝园心）昂起
+  const coilY = [3.1, 2.1, 1.3, 1.22, 1.22, 1.3, 1.45, 1.65, 1.9, 2.2, 2.55, 2.95, 3.4];
+  const spinePts = [];
+  for (let k = 0; k <= 12; k++) {
+    const f = k / 12, phi = f * Math.PI * 4.5, rr = 8.4 - 5.0 * f;
+    spinePts.push(new THREE.Vector3(Math.cos(phi) * rr, PLAT + coilY[k], Math.sin(phi) * rr));
+  }
+  spinePts.push(new THREE.Vector3(0.3, PLAT + 4.5, 4.6));
+  spinePts.push(new THREE.Vector3(0.5, PLAT + 5.9, 5.6));
+  spinePts.push(new THREE.Vector3(0.3, PLAT + 7.3, 6.4));
+  const spine = new THREE.CatmullRomCurve3(spinePts, false, 'centripetal');
+  const spineLen = spine.getLength();
+  const R_KEYS = [[0, 0.45], [0.08, 0.82], [0.2, 1.12], [0.4, 1.3], [0.6, 1.32], [0.8, 1.22], [0.92, 1.05], [1, 0.95]];
+  function radiusAt(u) {
+    for (let i = 1; i < R_KEYS.length; i++) {
+      if (u <= R_KEYS[i][0]) {
+        const u0 = R_KEYS[i - 1][0], r0 = R_KEYS[i - 1][1], r1 = R_KEYS[i][1];
+        return r0 + (r1 - r0) * (u - u0) / (R_KEYS[i][0] - u0);
+      }
+    }
+    return R_KEYS[R_KEYS.length - 1][1];
+  }
+  const dragonSegs = [];
+  const SEG_N = 44, segLen = spineLen / SEG_N;
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < SEG_N; i++) {
+    const u = (i + 0.5) / SEG_N;
+    const p = spine.getPointAt(u), tan = spine.getTangentAt(u).normalize();
+    const r = radiusAt(u);
+    const parts = [];
+    const body = new THREE.SphereGeometry(1, 14, 10);
+    body.scale(r, r * 0.94, segLen * 0.68);
+    parts.push(paint(body, 0xe3ac48, (px, py, pz, c) =>
+      c.multiplyScalar(0.9 + 0.18 * THREE.MathUtils.clamp(py / r * 0.5 + 0.5, 0, 1))));
+    const band = new THREE.TorusGeometry(r * 1.01, 0.055, 6, 18);
+    band.translate(0, 0, -segLen * 0.3);
+    parts.push(paint(band, 0x9e2f16));
+    if (u > 0.14 && u < 0.9) {
+      const fin = new THREE.ConeGeometry(r * 0.48, r * 0.85, 4);
+      fin.scale(0.24, 1, 1);
+      fin.rotateX(-0.28);
+      fin.translate(0, r * 0.86, -segLen * 0.04);
+      parts.push(paint(fin, 0xc23b22));
+    }
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.62, emissive: 0xff8f3a, emissiveIntensity: 0.03
+    });
+    regStruct(rec, mat);
+    regGlowEmissive(rec, mat, 0.8 + drand() * 0.7);
+    const seg = new THREE.Mesh(mergeGeos(parts), mat);
+    seg.position.copy(p);
+    seg.quaternion.setFromUnitVectors(zAxis, tan);
+    dragon.add(seg);
+    dragonSegs.push({ mesh: seg, baseY: p.y, phase: u * 9.0 });
+  }
+  /* 龙头：红纸颅 + 金吻 + 金角须 + 点红眼 + 张口下颌 */
+  const headGrp = new THREE.Group();
+  const headEnd = spine.getPointAt(1), headTan = spine.getTangentAt(1).normalize();
+  headGrp.position.copy(headEnd).addScaledVector(headTan, 0.5).add(new THREE.Vector3(0, 0.25, 0.3));
+  headGrp.rotation.x = 0.16; // 微俯向龙珠
+  dragon.add(headGrp);
+  const headPaper = [], headGold = [], headWhite = [];
+  {
+    const skull = new THREE.SphereGeometry(1.02, 16, 12);
+    skull.scale(1.02, 0.88, 1.18);
+    headPaper.push(paint(skull, 0xc23b22, (px, py, pz, c) => c.multiplyScalar(0.92 + 0.14 * (py * 0.5 + 0.5))));
+    headPaper.push(paint(boxAt(1.12, 0.5, 0.95, 0, -0.2, 0.85), 0xe0aa4e));
+    const nose = new THREE.SphereGeometry(0.3, 10, 8);
+    nose.scale(1.15, 0.7, 0.9);
+    nose.translate(0, 0.22, 1.32);
+    headPaper.push(paint(nose, 0xd9481f));
+    headPaper.push(paint(boxAt(0.9, 0.16, 0.8, 0, -0.5, 0.8), 0x6e1408));
+    for (let k = 0; k < 4; k++) {
+      const fin = new THREE.ConeGeometry(0.3 - k * 0.045, 0.62 - k * 0.07, 4);
+      fin.scale(0.24, 1, 1);
+      fin.rotateX(-0.35 - k * 0.12);
+      fin.translate(0, 0.88, 0.35 - k * 0.42);
+      headPaper.push(paint(fin, 0xa3271e));
+    }
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.ConeGeometry(0.34, 0.7, 4);
+      ear.scale(0.24, 1, 1);
+      ear.rotateZ(sx * 1.85);
+      ear.translate(sx * 0.95, 0.15, -0.15);
+      headPaper.push(paint(ear, 0xa3271e));
+      headGold.push(paint(limb(new THREE.Vector3(sx * 0.4, 0.5, -0.25), new THREE.Vector3(sx * 0.6, 1.02, -1.0), 0.085, 0.02), 0xffffff));
+      headGold.push(paint(limb(new THREE.Vector3(sx * 0.52, 0.78, -0.62), new THREE.Vector3(sx * 0.88, 0.92, -0.78), 0.045, 0.012), 0xffffff));
+      headGold.push(paint(limb(new THREE.Vector3(sx * 0.52, -0.28, 1.2), new THREE.Vector3(sx * 1.18, -0.6, 1.72), 0.03, 0.012), 0xffffff));
+      headGold.push(paint(boxAt(0.42, 0.13, 0.3, sx * 0.52, 0.52, 0.72), 0xffffff));
+      const fang = new THREE.ConeGeometry(0.07, 0.34, 5);
+      fang.rotateX(Math.PI);
+      fang.translate(sx * 0.44, -0.55, 1.05);
+      headWhite.push(paint(fang, 0xf2ead8));
+    }
+    const beard = new THREE.ConeGeometry(0.16, 0.55, 7);
+    beard.rotateX(Math.PI);
+    beard.translate(0, -0.78, 0.95);
+    headGold.push(paint(beard, 0xffffff));
+    for (let k = 0; k < 5; k++) {
+      const tooth = new THREE.ConeGeometry(0.05, 0.2, 5);
+      tooth.rotateX(Math.PI);
+      tooth.translate(-0.4 + k * 0.2, -0.52, 1.22);
+      headWhite.push(paint(tooth, 0xf2ead8));
+    }
+  }
+  const headMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.6, emissive: 0xff8f3a, emissiveIntensity: 0.03
+  });
+  regStruct(rec, headMat);
+  regGlowEmissive(rec, headMat, 1.2);
+  headGrp.add(new THREE.Mesh(mergeGeos(headPaper), headMat));
+  headGrp.add(new THREE.Mesh(mergeGeos(headGold), goldMat(rec)));
+  headGrp.add(new THREE.Mesh(mergeGeos(headWhite), regStruct(rec, stdMat({ roughness: 0.5 }))));
+  const jaw = new THREE.Mesh(paint(boxAt(0.92, 0.16, 0.95, 0, 0, 0.42), 0xd9481f), headMat);
+  jaw.position.set(0, -0.52, 0.32);
+  jaw.rotation.x = 0.45;
+  headGrp.add(jaw);
+  const eyeMat = regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1a0505 }), 0xff2a18, 0x1a0505);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), eyeMat);
+    eye.position.set(sx * 0.56, 0.3, 0.8);
+    headGrp.add(eye);
+  }
+  const headBase = { y: headGrp.position.y, rx: 0.16 };
+  /* 龙珠：龙头前方立杆托起的暖红珠 */
+  const pearlPole = [];
+  pearlPole.push(paint(limb(new THREE.Vector3(0.3, PLAT - 0.4, 10.3), new THREE.Vector3(0.3, PLAT + 5.5, 10.1), 0.075, 0.055), 0x2c2016));
+  dragon.add(new THREE.Mesh(mergeGeos(pearlPole), regStruct(rec, stdMat({ roughness: 0.85 }))));
+  const pearlCup = [];
+  {
+    const cup = new THREE.ConeGeometry(0.3, 0.35, 10);
+    cup.translate(0.3, PLAT + 5.62, 10.1);
+    pearlCup.push(cup);
+  }
+  dragon.add(new THREE.Mesh(mergeGeos(pearlCup), goldMat(rec)));
+  const pearlMat = new THREE.MeshStandardMaterial({
+    color: 0xff7a52, emissive: 0xff3818, emissiveIntensity: 0.03, roughness: 0.35
+  });
+  regStruct(rec, pearlMat);
+  regGlowEmissive(rec, pearlMat, 2.6);
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), pearlMat);
+  pearl.position.set(0.3, PLAT + 6.3, 10.1);
+  dragon.add(pearl);
+  // 龙身透光主灯 + 石台泛光圈（跟随过山车点亮状态）
+  const dLight = regLight(rec, new THREE.PointLight(0xffa050, 0, 48, 2), 300);
+  dLight.position.set(0, PLAT + 5, 1);
+  dragon.add(dLight);
+  const dPool = makePool(14.6);
+  dPool.position.set(0, 15.07, 0);
+  dPool.visible = true;
+  regGlowBasic(rec, dPool.material, 0xff9a40, 0x000000);
+  dragon.add(dPool);
   const cState = { running: false, u: u0, lapsLeft: 0, speed: 0 };
   function runCoaster(laps) {
     if (cState.running) return false;
@@ -899,7 +1088,14 @@ function buildCoaster(spot) {
     return true;
   }
   rec.runCoaster = runCoaster;
-  rec.update = dt => {
+  rec.update = (dt, t) => {
+    // 纸龙波动：t 为主循环 animT，降级冻结时不推进（与摩天轮同一通路）
+    const wt = t || 0;
+    for (const s of dragonSegs)
+      s.mesh.position.y = s.baseY + Math.sin(wt * 1.15 - s.phase) * 0.15;
+    headGrp.position.y = headBase.y + Math.sin(wt * 1.15 - 9.6) * 0.15;
+    headGrp.rotation.z = Math.sin(wt * 0.7) * 0.045;
+    headGrp.rotation.x = headBase.rx + Math.sin(wt * 0.9 + 1) * 0.03;
     if (!cState.running || dt <= 0) return;
     const here = curve.getPointAt(cState.u);
     const ahead = curve.getPointAt((cState.u + 2.5 / curveLen) % 1);
