@@ -29,6 +29,14 @@ export function createSoundController() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
+    // iOS 17+：把音频会话设为 playback 类别，否则硬件静音拨片会把 WebAudio 整体压静音
+    // （圣诞游戏已实证此坑；旧系统无此 API 时静默跳过）
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+
     try {
       ctx = new AudioCtx({ latencyHint: 'interactive' });
       const sr = ctx.sampleRate;
@@ -80,6 +88,16 @@ export function createSoundController() {
         }
       });
 
+      // 声像节点特性检测：极老 WebKit 无 createStereoPanner 时用增益节点透传降级，
+      // 避免初始化中途抛错留下半成品 ctx（且每次重试都会泄漏一个 AudioContext，
+      // iOS 上下文数量有上限，泄漏几次后新建上下文直接失败 = 永久无声）
+      const makePanner = () => {
+        if (typeof ctx.createStereoPanner === 'function') return ctx.createStereoPanner();
+        const g = ctx.createGain();
+        g.pan = { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} };
+        return g;
+      };
+
       const route = (node, sendLevel = 0) => {
         node.connect(master);
         if (sendLevel > 0) {
@@ -113,7 +131,7 @@ export function createSoundController() {
         const src = ctx.createBufferSource();
         const filter = ctx.createBiquadFilter();
         const g = ctx.createGain();
-        const panner = ctx.createStereoPanner();
+        const panner = makePanner();
 
         src.buffer = buffer;
         src.loop = true;
@@ -141,7 +159,7 @@ export function createSoundController() {
       const playToneContour = (baseFreq, points, { at = now(), gain = 0.06, attack = 0.008, vibrato = 0, send = 0.25, pan = 0, wave = 'triangle' } = {}) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
-        const panner = ctx.createStereoPanner();
+        const panner = makePanner();
         const dur = points[points.length - 1][0] + 0.05;
 
         osc.type = wave;
@@ -170,7 +188,7 @@ export function createSoundController() {
 
       const playBell = (freq, { at = now(), gain = 0.09, dur = 0.45, send = 0.55, pan = 0 } = {}) => {
         const g = ctx.createGain();
-        const panner = ctx.createStereoPanner();
+        const panner = makePanner();
         g.gain.value = gain;
         panner.pan.value = clamp(pan, -1, 1);
         g.connect(panner);
@@ -317,7 +335,11 @@ export function createSoundController() {
         },
       };
     } catch {
+      // 初始化失败必须把半成品 ctx 关掉并清零，否则下次手势重试会再泄漏一个上下文，
+      // 且残留 ctx 永远 suspended —— 表现为「全程无声、开关无效」
       api = null;
+      try { ctx?.close?.(); } catch {}
+      ctx = null;
     }
   }
 
@@ -343,9 +365,20 @@ export function createSoundController() {
       } catch {}
       return muted;
     },
+    // 供主手势入口（抓包/摇包/开包按钮）显式调用：在手势回调里先行建链并 resume
+    unlock() {
+      try {
+        initAudio();
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      } catch {}
+    },
     call(method, ...args) {
       try {
         window.__smktSfxHook?.(method, args);
+        // 每次触发音效都顺带做一次恢复：未初始化则初始化，suspended 则 resume，
+        // 保证任一入口（包括键盘/程序化触发）都不会打在死上下文上
+        if (!api) initAudio();
+        else if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
         api?.[method]?.(...args);
       } catch {}
     },

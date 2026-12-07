@@ -2,7 +2,7 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=3';
+import { PACKS, CARDS } from './cards-data.js?v=5';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -310,12 +310,21 @@ function artFor(c) {
   }
 }
 
+/* 量化规模拆分：「800亿-900亿元（2026年一季度末口径）」→ 数字段独占英雄行、口径段另行小字
+   （整串塞英雄行会在扇形小卡上溢出裁切，真机验收第 6 项） */
+export function splitAum(aum) {
+  const raw = String(aum || '');
+  const m = raw.match(/^(.*?)(?:（(.+)）)?$/);
+  return { num: (m && m[1]) || raw, note: (m && m[2]) || '' };
+}
+
 function tagTrait(c) {
   switch (c.kind) {
-    case 'yaogu': return { tag: `×${c.multiple}`, trait: c.comment || '' };
+    // 妖股标题行不再挂「×N」倍数丸：倍数只在英雄数字处以「涨幅 N 倍」直白呈现（验收第 5 项）
+    case 'yaogu': return { tag: '', trait: c.comment || '' };
     case 'youzi': return { tag: c.style || '', trait: c.bio || '' };
     case 'egg': return { tag: '隐藏彩蛋', trait: c.bio || '' };
-    case 'lianghua': return { tag: c.aum || '', trait: c.highlight || c.strategy || '' };
+    case 'lianghua': return { tag: splitAum(c.aum).num, trait: c.highlight || c.strategy || '' };
     case 'zhanfa': return { tag: c.tag || '战法', trait: `「${c.koujue}」` };
     case 'heihua': return { tag: '黑话词条', trait: c.meaning || '' };
     case 'yulu': return { tag: c.form === 'panda' ? '表情包' : '原声语录', trait: c.quote || '' };
@@ -330,7 +339,10 @@ function faceFields(c) {
     case 'yaogu':
       return {
         code: c.code || '',
-        hero: `×${c.multiple}`,
+        // 英雄数字通俗化（验收第 5 项）：不用「×N」符号写法，改「涨幅 N 倍」直白格式；
+        // hero 存纯文本（保存卡图 canvas 绘制用），heroHtml 给 DOM 卡面做字阶分化（数字保持英雄字阶，「涨幅/倍」小字）
+        hero: `涨幅 ${c.multiple} 倍`,
+        heroHtml: `<span class="hero-unit">涨幅</span>${c.multiple}<span class="hero-unit">倍</span>`,
         heroSm: false,
         faceMain: c.intervalText || '',
         faceSub: `收盘 ${c.lowClose} → ${c.highClose}`,
@@ -338,8 +350,13 @@ function faceFields(c) {
     case 'youzi':
     case 'egg':
       return { code: '', hero: '', heroSm: false, faceMain: c.record || '', faceSub: [c.seats, c.style].filter(Boolean).join(' · ') };
-    case 'lianghua':
-      return { code: '', hero: c.aum || '', heroSm: true, faceMain: `成立 ${c.founded || '—'}`, faceSub: c.strategy || c.highlight || '' };
+    case 'lianghua': {
+      // 规模数字独占英雄行、口径另起一行小字（heroNote），扇形小卡不再溢出（验收第 6 项）
+      const aum = splitAum(c.aum);
+      // 卡面口径行只放 aum 括号内的短口径（如「2024年口径」）；c.aumNote 是来源出处长句，
+      // 只进详细介绍的「规模口径」行——兜底上卡面会在扇形小卡上溢出裁切
+      return { code: '', hero: aum.num, heroNote: aum.note || '', heroSm: true, faceMain: `成立 ${c.founded || '—'}`, faceSub: c.strategy || c.highlight || '' };
+    }
     case 'zhanfa':
       return { code: '', hero: '', heroSm: false, faceMain: c.koujue ? `「${c.koujue}」` : '', faceSub: c.related ? `关联形态 · ${c.related}` : '' };
     case 'heihua':
@@ -393,28 +410,29 @@ export function cardBackSVG() {
   let band = '';
   const dia = (x, y, s, op) =>
     `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" transform="rotate(45 ${x} ${y})" fill="#e8c987" fill-opacity="${op}"/>`;
-  for (let x = 12; x <= 88; x += 6.3) { band += dia(x, 8.2, 1.7, 0.5) + dia(x, 131.8, 1.7, 0.5); }
-  for (let y = 14; y <= 126; y += 6.3) { band += dia(8.2, y, 1.7, 0.5) + dia(91.8, y, 1.7, 0.5); }
-  const corners = [[8.2, 8.2], [91.8, 8.2], [8.2, 131.8], [91.8, 131.8]].map(([x, y]) => dia(x, y, 3.4, 0.9)).join('');
+  for (let x = 12; x <= 88; x += 6.3) { band += dia(x, 8.2, 1.9, 0.62) + dia(x, 131.8, 1.9, 0.62); }
+  for (let y = 14; y <= 126; y += 6.3) { band += dia(8.2, y, 1.9, 0.62) + dia(91.8, y, 1.9, 0.62); }
+  const corners = [[8.2, 8.2], [91.8, 8.2], [8.2, 131.8], [91.8, 131.8]].map(([x, y]) => dia(x, y, 3.6, 0.95)).join('');
   // 中央烛台徽记：三根蜡烛（红涨绿跌，A股读法）+ 一根金色均线
   const candle = (x, top, bot, bodyTop, bodyBot, col) =>
-    `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="${col}" stroke-width="0.9"/>` +
-    `<rect x="${x - 1.9}" y="${bodyTop}" width="3.8" height="${bodyBot - bodyTop}" fill="${col}"/>`;
+    `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="${col}" stroke-width="1.1"/>` +
+    `<rect x="${x - 2.2}" y="${bodyTop}" width="4.4" height="${bodyBot - bodyTop}" fill="${col}"/>`;
   const medallion =
-    `<circle cx="${cx}" cy="${cy}" r="14.5" fill="#1c0d10" stroke="#d8b36a" stroke-width="0.9"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="12.6" fill="none" stroke="#d8b36a" stroke-opacity="0.45" stroke-width="0.45"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="17.5" fill="#d8b36a" fill-opacity="0.10"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="14.5" fill="#2a1218" stroke="#d8b36a" stroke-width="1.1"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="12.6" fill="none" stroke="#d8b36a" stroke-opacity="0.55" stroke-width="0.5"/>` +
     candle(cx - 6.4, cy - 3.4, cy + 5.2, cy - 1.8, cy + 3.4, '#19a05a') +
     candle(cx, cy - 7.6, cy + 3.2, cy - 5.8, cy + 1.2, '#e63a46') +
     candle(cx + 6.4, cy - 5.4, cy + 6.4, cy - 3.6, cy + 4.6, '#e63a46') +
-    `<polyline points="${cx - 9},${cy + 6.8} ${cx - 3},${cy + 4.4} ${cx + 3},${cy + 1.8} ${cx + 9},${cy - 1.6}" fill="none" stroke="#e8c987" stroke-width="0.9" stroke-linecap="round"/>`;
+    `<polyline points="${cx - 9},${cy + 6.8} ${cx - 3},${cy + 4.4} ${cx + 3},${cy + 1.8} ${cx + 9},${cy - 1.6}" fill="none" stroke="#e8c987" stroke-width="1.0" stroke-linecap="round"/>`;
   return (
     `<svg class="card-back-guilloche" viewBox="0 0 100 140" aria-hidden="true">` +
-    `<rect x="2.6" y="2.6" width="94.8" height="134.8" rx="4.4" fill="none" stroke="#d8b36a" stroke-opacity="0.85" stroke-width="0.9"/>` +
-    `<rect x="5.6" y="5.6" width="88.8" height="128.8" rx="3.4" fill="none" stroke="#d8b36a" stroke-opacity="0.5" stroke-width="0.5"/>` +
+    `<rect x="2.6" y="2.6" width="94.8" height="134.8" rx="4.4" fill="none" stroke="#d8b36a" stroke-opacity="0.95" stroke-width="1.0"/>` +
+    `<rect x="5.6" y="5.6" width="88.8" height="128.8" rx="3.4" fill="none" stroke="#d8b36a" stroke-opacity="0.6" stroke-width="0.55"/>` +
     band + corners +
-    `<polyline points="${hypoPoints(100, 30, 62, cx, cy, 0.295, 0)}" fill="none" stroke="#d8b36a" stroke-opacity="0.5" stroke-width="0.42"/>` +
-    `<polyline points="${hypoPoints(100, 36, 58, cx, cy, 0.315, 24)}" fill="none" stroke="#b98c46" stroke-opacity="0.42" stroke-width="0.38"/>` +
-    `<polyline points="${epiPoints(60, 24, 40, cx, cy, 0.30, 8)}" fill="none" stroke="#eed9a0" stroke-opacity="0.34" stroke-width="0.36"/>` +
+    `<polyline points="${hypoPoints(100, 30, 62, cx, cy, 0.295, 0)}" fill="none" stroke="#d8b36a" stroke-opacity="0.66" stroke-width="0.55"/>` +
+    `<polyline points="${hypoPoints(100, 36, 58, cx, cy, 0.315, 24)}" fill="none" stroke="#b98c46" stroke-opacity="0.55" stroke-width="0.48"/>` +
+    `<polyline points="${epiPoints(60, 24, 40, cx, cy, 0.30, 8)}" fill="none" stroke="#eed9a0" stroke-opacity="0.48" stroke-width="0.46"/>` +
     medallion +
     `</svg>`
   );
@@ -425,7 +443,7 @@ function detailLines(c) {
   const row = (k, v) => { if (v) rows.push([k, String(v)]); };
   row('稀有度', `${c.tier} ${{ UR: '★★★★★', SSR: '★★★★', SR: '★★★', R: '★★', N: '★' }[c.tier]}`);
   row('所属卡包', PACK_NAME[c.pack]);
-  if (c.kind === 'yaogu') { row('代码', c.code); row('涨幅', `×${c.multiple}（${c.lowClose} → ${c.highClose}）`); row('区间', c.intervalText); row('题材', c.theme); row('点评', c.comment); row('备注', c.note); }
+  if (c.kind === 'yaogu') { row('代码', c.code); row('涨幅', `${c.multiple} 倍（${c.lowClose} → ${c.highClose}）`); row('区间', c.intervalText); row('题材', c.theme); row('点评', c.comment); row('备注', c.note); }
   if (c.kind === 'youzi' || c.kind === 'egg') { row('风格', c.style); row('席位', c.seats); row('战绩', (c.record || '') + (c.recordLabel ? `（${c.recordLabel}）` : '')); row('简介', c.bio); row('备注', c.note); }
   if (c.kind === 'lianghua') { row('全称', c.fullName); row('成立', c.founded); row('管理规模', c.aum); row('规模口径', c.aumNote); row('策略', c.strategy); row('看点', c.highlight); }
   if (c.kind === 'zhanfa') { row('口诀', c.koujue); (c.points || []).forEach((p, i) => row(`要点${i + 1}`, p)); row('风险', c.risk); row('关联', c.related); }
@@ -447,6 +465,8 @@ export const CARD_POOL = CARDS.map((c) => {
     kind: c.kind,
     code: face.code,
     hero: face.hero,
+    heroHtml: face.heroHtml || '',
+    heroNote: face.heroNote || '',
     heroSm: face.heroSm,
     faceMain: face.faceMain,
     faceSub: face.faceSub,

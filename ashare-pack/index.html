@@ -6,7 +6,7 @@
   <meta name="description" content="A股风云录 · 典藏卡开包：妖股、顶级游资、量化机构、知名战法、股市黑话、股民语录六大卡包，74 张典藏卡开包收集。典藏娱乐，公开资料整理，不构成投资建议。">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314070a'/><path d='M17.5 3 7 18h6l-1.5 11L22 14h-6z' fill='%23e63a46'/></svg>">
   <title>A股风云录 · 典藏卡开包</title>
-  <link rel="stylesheet" href="src/styles.css?v=3">
+  <link rel="stylesheet" href="src/styles.css?v=5">
 </head>
 <body>
   <h1 class="sr-only">A股风云录 · 典藏卡开包游戏</h1>
@@ -66,9 +66,6 @@
     <i class="pack-aura" id="packAura" aria-hidden="true"></i>
     <i class="ground-shadow" id="groundShadow" aria-hidden="true"></i>
 
-    <!-- three.js 真 3D 主角包画布（不可用时自动回退 2D 包） -->
-    <canvas id="pack3dCanvas" aria-hidden="true"></canvas>
-
     <!-- 首页信息层（C 案）：包名 + 库存/图鉴 + 选包入口 -->
     <div class="pack-info" id="packInfo">
       <button class="home-btn" id="homeBtn" type="button" hidden>‹ 全部卡包</button>
@@ -79,9 +76,12 @@
     <!-- 邻包（C 案）：左右各露一包，点击/滑动切换 -->
     <button class="nb-pack nb-left" id="nbLeft" type="button" aria-label="上一个卡包"></button>
     <button class="nb-pack nb-right" id="nbRight" type="button" aria-label="下一个卡包"></button>
-    <button class="swipe-arrow swipe-prev" id="swipePrev" type="button" aria-label="上一个卡包">‹</button>
-    <button class="swipe-arrow swipe-next" id="swipeNext" type="button" aria-label="下一个卡包">›</button>
+    <button class="swipe-arrow swipe-prev" id="swipePrev" type="button" aria-label="上一个卡包">‹<span class="lite-hint-label">滑动选包</span></button>
+    <button class="swipe-arrow swipe-next" id="swipeNext" type="button" aria-label="下一个卡包">›<span class="lite-hint-label">滑动选包</span></button>
     <div class="pack-dots" id="packDots" aria-hidden="true"></div>
+
+    <!-- 验包结果独立行（摇包专用，不与底部状态条共用版面） -->
+    <p class="peek-line" id="peekLine" hidden></p>
 
     <div class="scene" id="scene">
       <!-- 立体镀铝复合膜补充包 -->
@@ -220,6 +220,6 @@
 
   <p class="sr-only" id="liveStatus" aria-live="polite"></p>
 
-  <script type="module" src="src/main.js?v=3"></script>
+  <script type="module" src="src/main.js?v=5"></script>
 </body>
 </html>

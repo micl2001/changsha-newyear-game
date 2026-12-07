@@ -1,5 +1,6 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=3';
-import { createSoundController } from './sound.js';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=5';
+import { createSoundController } from './sound.js?v=5';
+import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=5';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -20,6 +21,7 @@ const muteBtn = $('#muteBtn');
 const themeModeBtn = $('#themeModeBtn');
 const themeModeLabel = $('#themeModeLabel');
 const gestureHint = $('#gestureHint');
+const peekLine = $('#peekLine');
 const liveStatus = $('#liveStatus');
 const confettiCanvas = $('#confettiCanvas');
 const ctx2d = confettiCanvas.getContext('2d');
@@ -164,6 +166,7 @@ let luckArmed = false;
 let currentPackRoll = null; // { entries: [{ def, foilVariant }], isGodPack, maxRank, topRarity }
 let bannerHideTimer = null;
 let peekAuraTimer = null;
+let peekLineTimer = null;
 
 const packSt = () => binderState.packs[currentPackId];
 const inv = () => packSt().inv;
@@ -831,10 +834,13 @@ const PEEK_RARITY_NAMES = {
   secret: '赤金神迹',
 };
 
+const SHAKE_LOCK_SEC = 1.05; // 摇包硬锁：一轮摇晃完整收敛前不许叠加新冲量（连点叠加不收敛的根源）
+
 function shakePackPeek() {
   if ((stageState !== 'idle' && stageState !== 'enter') || tearState.p.to > 0.05 || !currentPackRoll) return;
-  if (clockSec - lastShakeAtSec < 0.32) return;
+  if (clockSec - lastShakeAtSec < SHAKE_LOCK_SEC) return;
   lastShakeAtSec = clockSec;
+  sound.unlock();
 
   if (stageState === 'enter') {
     clearTimeout(enterTimer);
@@ -844,11 +850,14 @@ function shakePackPeek() {
   const { maxRank, topRarity, isGodPack } = currentPackRoll;
   const auraColor = isGodPack ? 'rgba(255, 198, 58, 0.78)' : RARITY_META[topRarity].aura || 'rgba(130, 175, 255, 0.45)';
 
-  // 给卡包物理摇晃冲量
-  packPose.rz.v += (Math.random() < 0.5 ? -1 : 1) * (210 + maxRank * 35);
-  packPose.x.v += (Math.random() < 0.5 ? -1 : 1) * 320;
-  packPose.y.v -= 180;
-  squeezeSpring.v += 11;
+  // 给卡包物理摇晃冲量（幅度收敛版：冲量下调 + 叠后速度钳制，包体不冲进顶部标题区）
+  packPose.rz.v += (Math.random() < 0.5 ? -1 : 1) * (130 + maxRank * 22);
+  packPose.x.v += (Math.random() < 0.5 ? -1 : 1) * 200;
+  packPose.y.v -= 110;
+  squeezeSpring.v += 8;
+  packPose.rz.v = clamp(packPose.rz.v, -240, 240);
+  packPose.x.v = clamp(packPose.x.v, -300, 300);
+  packPose.y.v = Math.max(packPose.y.v, -160);
 
   sound.call('shake', maxRank);
 
@@ -876,8 +885,12 @@ function shakePackPeek() {
   }
 
   const label = isGodPack ? '欧皇全闪气息' : PEEK_RARITY_NAMES[topRarity];
-  gestureHint.textContent = `验包感应：封口透出【${label}】· 拖动顶部撕开`;
-  gestureHint.classList.remove('hidden');
+  // 验包结果写独立行（#peekLine，舞台区自有排版），不再覆写底部手势提示——
+  // 旧写法与状态条同处底部 chrome、长文本溢出相撞
+  peekLine.textContent = `验包感应 · 封口透出【${label}】`;
+  peekLine.hidden = false;
+  clearTimeout(peekLineTimer);
+  peekLineTimer = setTimeout(() => { peekLine.hidden = true; }, 1700);
 }
 
 /* ---------- 双面卡牌构建、螺旋出包与悬念翻牌 ---------- */
@@ -918,7 +931,7 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
       (cardDef.tag ? `<span class="card-tag">${cardDef.tag}</span>` : '') +
       `</div>` +
       `<div class="art-window"><img class="art-img fit-${cardDef.artFit}" src="${cardDef.fullArtImage}" alt="${cardDef.name}"><i class="art-vignette"></i><i class="art-floor-shadow"></i></div>` +
-      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.hero}</div>` : '') +
+      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.heroHtml || cardDef.hero}${cardDef.heroNote ? `<span class="hero-note">${cardDef.heroNote}</span>` : ''}</div>` : '') +
       (cardDef.rarity === 'holo' ? `<i class="foil-reverse"></i>` : '') +
       `<i class="foil-holo"></i>` +
       `<i class="foil-glare"></i>` +
@@ -1403,7 +1416,7 @@ function renderBinderGrid() {
         style="--slot-bg:${def.frameBg};--slot-plaque:${def.plaqueBg};--slot-ink:${def.textColor};--slot-win:${def.windowBg}"
       >
         <div class="binder-art">
-          <span class="binder-count-pill">x${count}</span>
+          <span class="binder-count-pill">${count} 张</span>
           <img src="${def.fullArtImage}" alt="${def.name}">
         </div>
         <div class="binder-plaque">
@@ -1426,13 +1439,11 @@ function openBinder() {
   setBinderView('album');
   renderBinderGrid();
   binderModal.hidden = false;
-  if (pack3d) pack3d.setActive(false);
 }
 
 function closeBinder() {
   if (binderModal.hidden) return;
   binderModal.hidden = true;
-  if (pack3d && pack3dWanted) pack3d.setActive(true);
 }
 
 binderBtn.addEventListener('click', (e) => {
@@ -1508,7 +1519,6 @@ function enterFreshPack() {
     openBtn.hidden = true;
     flipAllBtn.hidden = true;
     againBtn.hidden = true;
-    swapTo2D();
     updateSelectorUI();
     gestureHint.textContent = '本包已用完 · 点击下方「领包 +2」，或滑动切换其他卡包';
     gestureHint.classList.remove('hidden');
@@ -1529,10 +1539,7 @@ function enterFreshPack() {
   pack.style.setProperty('--pack-shadow', currentTheme.shadow);
   pack.style.setProperty('--pack-pattern', patternDataUri(currentTheme.pattern));
   updatePackFace();
-  if (pack3d) {
-    pack3d.setTheme(currentTheme, PACK_BRAND);
-    syncPackTex();
-  }
+  syncPackTex();
   randomizeFoilShading(pack.style);
   generateTearLine();
   syncPackGodVisual();
@@ -1540,7 +1547,6 @@ function enterFreshPack() {
 
   gestureHint.textContent = '按住封口横向拖动撕开 · 可先摇包透视稀有度';
   gestureHint.classList.remove('hidden');
-  activate3D();
   updateSelectorUI();
   shakeBtn.hidden = false;
   openBtn.hidden = false;
@@ -1593,7 +1599,7 @@ function enterFreshPack() {
 }
 
 function activateTearingFeedback() {
-  swapTo2D(); // 撕开瞬间：3D 主角包无缝切回 prism 2D 撕封（同一姿态弹簧驱动）
+  // 单渲染器：撕封就在待机/摇包的同一个 DOM 包元素上继续，不存在任何切换
   gestureHint.classList.add('hidden');
   shakeBtn.hidden = true;
   packAura.classList.remove('active', 'god-mode');
@@ -1719,6 +1725,7 @@ flipAllBtn.addEventListener('click', (e) => {
 
 grabZone.addEventListener('pointerdown', (e) => {
   openedByKeyboard = false;
+  sound.unlock(); // 首次手势即建链 + resume（iOS 音频解锁的主入口）
   dismissShowcaseCard();
   if (e.button !== 0 || dragSession) return;
   if (stageState === 'enter') {
@@ -1933,40 +1940,86 @@ function updatePackFace() {
     `</div>`;
 }
 
-/* ---------- 选包 UI：邻包 / 箭头 / 分页点 / 首页钮 ---------- */
-function miniPouchHTML(t) {
-  const sub = (PACKS.find((p) => p.id === t.packId) || {}).sub || '';
+/* ---------- 选包 UI：邻包 / 箭头 / 分页点 / 首页钮 ----------
+   轮播性能自适应（用户定案）：
+   - rich（性能足够）：左右邻包用与主包同源的 packtex 贴图作包面，叠箔面明暗/折影层，
+     整排同一种拟真质感（贴图为纯 Canvas 同步绘制，随时可用，不另开 3D 画布）。
+   - lite（性能不足）：不放邻包，主角包左右只留箭头 + 「滑动选包」小字提示。
+   判定信号：hardwareConcurrency / deviceMemory 静态弱信号直接 lite；
+   再加一段启动帧率探针（rAF 实测平均帧耗时 > 27ms 一次性降级）。
+   判定只降不升、会话内锁定不跳变。两种形态下滑动手势与分页点逻辑完全一致。 */
+let neighborMode = null; // null=未判定 | 'rich' | 'lite'
+
+function decideNeighborMode() {
+  if (neighborMode) return neighborMode;
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory; // iOS Safari 无此值（undefined）→ 中性，不据此降级
+  neighborMode = cores <= 2 || (typeof mem === 'number' && mem <= 2) ? 'lite' : 'rich';
+  document.body.classList.toggle('lite-carousel', neighborMode === 'lite');
+  return neighborMode;
+}
+
+function downgradeNeighbors() {
+  if (neighborMode === 'lite') return;
+  neighborMode = 'lite';
+  document.body.classList.add('lite-carousel');
+  updateSelectorUI();
+}
+
+// 启动帧率探针：只测一次、只降不升（结果锁定，会话内不反复跳变）
+let perfProbeDone = false;
+function startPerfProbe() {
+  if (perfProbeDone) return;
+  perfProbeDone = true;
+  if (decideNeighborMode() === 'lite') return;
+  let frames = 0;
+  let total = 0;
+  let last = 0;
+  const step = (t) => {
+    if (last) {
+      const dt = t - last;
+      if (dt > 0 && dt < 250) { total += dt; frames += 1; }
+    }
+    last = t;
+    if (frames < 45) { requestAnimationFrame(step); return; }
+    if (frames >= 20 && total / frames > 27) downgradeNeighbors();
+  };
+  requestAnimationFrame(step);
+}
+
+function neighborHTML(t) {
+  let tex = '';
+  try { tex = getPackFrontURL(t, PACK_BRAND) || ''; } catch { tex = ''; }
   return (
-    `<span class="nb-seal"></span>` +
-    `<span class="nb-body"><span class="nb-brand">A股风云录</span>` +
-    `<span class="nb-emblem">${t.emblem}</span>` +
-    `<span class="nb-name">${t.name}</span>` +
-    `<span class="nb-sub">${sub}</span></span>` +
-    `<span class="nb-seal"></span><span class="nb-sheen"></span>`
+    (tex ? `<img class="nb-tex" src="${tex}" alt="" draggable="false">` : '') +
+    `<span class="nb-fold"></span><span class="nb-sheen"></span>`
   );
 }
 
 function updateSelectorUI() {
   const selecting = stageState === 'enter' || stageState === 'idle' || stageState === 'empty';
   const disp = selecting ? '' : 'none';
-  nbLeft.style.display = disp;
-  nbRight.style.display = disp;
+  const rich = decideNeighborMode() === 'rich';
+  nbLeft.style.display = selecting && rich ? '' : 'none';
+  nbRight.style.display = selecting && rich ? '' : 'none';
   swipePrev.style.display = disp;
   swipeNext.style.display = disp;
   packDots.style.display = selecting ? 'flex' : 'none';
   packInfo.style.display = selecting ? '' : 'none';
   homeBtn.hidden = selecting;
 
-  const prev = PACK_THEMES[(currentPackIndex + PACK_THEMES.length - 1) % PACK_THEMES.length];
-  const next = PACK_THEMES[(currentPackIndex + 1) % PACK_THEMES.length];
-  nbLeft.innerHTML = miniPouchHTML(prev);
-  nbLeft.style.setProperty('--nb-color', prev.color);
-  nbLeft.style.setProperty('--nb-highlight', prev.highlight);
-  nbLeft.style.setProperty('--nb-shadow', prev.shadow);
-  nbRight.innerHTML = miniPouchHTML(next);
-  nbRight.style.setProperty('--nb-color', next.color);
-  nbRight.style.setProperty('--nb-highlight', next.highlight);
-  nbRight.style.setProperty('--nb-shadow', next.shadow);
+  if (rich) {
+    const prev = PACK_THEMES[(currentPackIndex + PACK_THEMES.length - 1) % PACK_THEMES.length];
+    const next = PACK_THEMES[(currentPackIndex + 1) % PACK_THEMES.length];
+    nbLeft.innerHTML = neighborHTML(prev);
+    nbLeft.style.setProperty('--nb-color', prev.color);
+    nbLeft.style.setProperty('--nb-highlight', prev.highlight);
+    nbLeft.style.setProperty('--nb-shadow', prev.shadow);
+    nbRight.innerHTML = neighborHTML(next);
+    nbRight.style.setProperty('--nb-color', next.color);
+    nbRight.style.setProperty('--nb-highlight', next.highlight);
+    nbRight.style.setProperty('--nb-shadow', next.shadow);
+  }
   packDots.innerHTML = PACK_THEMES.map(
     (t, i) => `<button type="button" class="pack-dot${i === currentPackIndex ? ' on' : ''}" data-i="${i}" aria-label="切换到${t.name}"></button>`
   ).join('');
@@ -2026,6 +2079,7 @@ homeBtn.addEventListener('click', (e) => {
 openBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   if (stageState !== 'enter' && stageState !== 'idle') return;
+  sound.unlock();
   sound.call('tear');
   if (tearState.p.to === 0) {
     tearState.dir = Math.random() < 0.5 ? 1 : -1;
@@ -2036,78 +2090,18 @@ openBtn.addEventListener('click', (e) => {
   autoCompleteTear(0.52);
 });
 
-/* ---------- three.js 真 3D 主角包（懒加载；失败/低帧率自动回退 2D） ---------- */
-let pack3d = null;
-let pack3dFailed = false;
-let pack3dWanted = false;
-
-function currentPoseFor3D() {
-  return {
-    x: packPose.x.x,
-    y: packPose.y.x + (packFall ? packFall.y : 0),
-    rx: packPose.rx.x,
-    ry: packPose.ry.x,
-    rz: packPose.rz.x,
-    sq: squeezeSpring.x,
-    packW: packWidth,
-    packH: packHeight,
-  };
-}
-
-async function initPack3D() {
-  if (pack3d || pack3dFailed) return;
-  try {
-    const mod = await import('./pack3d.js?v=3');
-    pack3d = await mod.createPack3D($('#pack3dCanvas'), {
-      getPose: currentPoseFor3D,
-      onPerfFail: () => {
-        pack3dFailed = true;
-        swapTo2D();
-      },
-    });
-    if (!pack3d) {
-      pack3dFailed = true;
-      return;
-    }
-    if (currentTheme) pack3d.setTheme(currentTheme, PACK_BRAND);
-    syncPackTex();
-    if (pack3dWanted) {
-      pack.classList.add('pack-3d-on');
-      pack3d.setActive(true);
-    }
-  } catch {
-    pack3dFailed = true;
-  }
-}
-
-function activate3D() {
-  pack3dWanted = true;
-  if (!pack3d) {
-    initPack3D();
-    return;
-  }
-  pack3d.setTheme(currentTheme, PACK_BRAND);
-  syncPackTex();
-  pack.classList.add('pack-3d-on');
-  pack3d.setActive(true);
-}
-
-function swapTo2D() {
-  pack3dWanted = false;
-  pack.classList.remove('pack-3d-on');
-  if (pack3d) pack3d.setActive(false);
-}
-
-/* 撕封衔接：2D 撕封包的包面直接使用 3D 包的同一张 Canvas 包装贴图（正/背各一张） */
+/* ---------- 包面贴图（packtex 纯 Canvas 绘制，单渲染器） ----------
+   prism 原版 DOM 包元素全程唯一：待机倾斜/反光跟随/摇包/96 段撕封都在 #pack 上，
+   包面印刷 = packtex 的六包 Canvas 贴图（与邻包同源），不存在 3D→2D 切换。 */
 function syncPackTex() {
-  if (!pack3d || !currentTheme) return;
+  if (!currentTheme) return;
   try {
-    const front = pack3d.getFrontURL(currentTheme, PACK_BRAND);
-    const back = pack3d.getBackURL(currentTheme, PACK_BRAND);
+    const front = getPackFrontURL(currentTheme, PACK_BRAND);
+    const back = getPackBackURL(currentTheme, PACK_BRAND);
     if (front) pack.style.setProperty('--pack-tex', `url("${front}")`);
     if (back) pack.style.setProperty('--pack-tex-back', `url("${back}")`);
     if (front || back) pack.classList.add('tex-on');
-  } catch { /* 贴图导出失败则保留 DOM 印刷层兜底 */ }
+  } catch { /* 贴图生成失败则保留 DOM 印刷层兜底 */ }
 }
 
 /* ---------- 陀螺仪检视（权限请求必须挂在用户手势上；无陀螺仪回退指针） ---------- */
@@ -2178,7 +2172,7 @@ function saveCardPng(def) {
   );
   const nameFs = def.name.length > 5 ? 56 : 68;
   // 保存图只带核心字段（卡面同款），长介绍走检视页「详细介绍」浮层
-  const traitLines = wrapChars([def.hero, def.faceMain, def.faceSub].filter(Boolean).join(' · '), 17, 2);
+  const traitLines = wrapChars([def.hero, def.heroNote, def.faceMain, def.faceSub].filter(Boolean).join(' · '), 17, 2);
   const detailLines = [];
   for (const [k, v] of (def.detailLines || []).slice(0, 4)) {
     for (const ln of wrapChars(`${k}：${v}`, 27, 1)) {
@@ -2711,3 +2705,10 @@ function tick(nowMs) {
 measureStage();
 enterFreshPack();
 requestAnimationFrame(tick);
+startPerfProbe();
+// 六包贴图预热（空闲时分片绘制，避免首次切包/邻包补图时卡顿）
+if ('requestIdleCallback' in window) {
+  requestIdleCallback(() => preloadPackTextures(PACK_THEMES, PACK_BRAND), { timeout: 2500 });
+} else {
+  setTimeout(() => preloadPackTextures(PACK_THEMES, PACK_BRAND), 1200);
+}
