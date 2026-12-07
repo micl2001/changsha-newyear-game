@@ -1,6 +1,6 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=6';
-import { createSoundController } from './sound.js?v=6';
-import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=6';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=7';
+import { createSoundController } from './sound.js?v=7';
+import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=7';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -919,40 +919,49 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
   const newHtml = showNew ? `<span class="new-badge">NEW</span>` : `<span class="new-badge" hidden>NEW</span>`;
 
   if (cardDef.windowArt) {
-    // ?v=6 分层版式（样卡同款骨架）：铭牌板（卡名+代码+档位徽章）→ 凹陷画窗（场景+浮起主体+分区闪膜）
-    // → 英雄数字半骑画窗右下 → 独立文字铭牌（主行+副行）→ 底部收藏条 → 框环全息。
-    // 标题行不再挂标签丸：风格在副行、规模在英雄数字、其余在详细介绍——标签只会顶出卡边（溢出根治）。
-    // 闪膜只挂画窗内（foil-holo/glare/clearcoat）与框环（frame-holo），文字铭牌与收藏条之上无任何闪膜层。
+    // ?v=7 样卡原样移植（唯一标准 = sample-card/）：.face-frame（金属 bevel + 内边距成框）
+    // → .face-inner（深色内板，flex 纵列）→ .nameplate（卡名+代码+圆形档位章，Z 11px）
+    // → .win-stage（凹陷画窗 Z 3px：主体 .subject-wrap Z 13px / 全息三层 / 英雄数字 Z 24px 半骑下缘）
+    // → .infoplate（独立实色信息板 Z 9px，高度随内容）→ .collect-strip（收藏条）。
+    // 布局全走 flex 流（不再绝对定位叠压），英雄数字在画窗流内负边距半骑，信息板永远压不住它。
+    // 闪膜只挂画窗内（win-holo/sparkle/glare）与框环（frame-holo），文字板之上无任何闪膜层。
     const seriesName = (cardDef.packName || '').replace(/包$/, '');
-    const patternStyle = patternDataUri(cardDef.scenePattern).replace(/"/g, '&quot;');
+    const heroInner = cardDef.hero
+      ? (cardDef.heroHtml || `<span class="hero-big">${cardDef.hero}</span>`) +
+        (cardDef.heroNote ? `<span class="hero-note">${cardDef.heroNote}</span>` : '')
+      : '';
     return (
       edges +
       back +
       `<div class="card-face">${newHtml}${stampHtml}` +
-      `<i class="card-inner-bevel"></i>` +
-      `<div class="card-title-row">` +
-      `<b class="card-title">${cardDef.name}</b>` +
-      (cardDef.code ? `<span class="card-code">${cardDef.code}</span>` : '') +
-      `<span class="tier-medal" aria-hidden="true">${cardDef.rarityLabel}</span>` +
+      `<div class="face-frame">` +
+      `<div class="face-inner">` +
+      `<div class="plate nameplate">` +
+      `<b class="np-name${[...cardDef.name].length >= 9 ? ' lg' : ''}">${cardDef.name}</b>` +
+      (cardDef.code ? `<span class="np-code">${cardDef.code}</span>` : '') +
+      `<span class="np-tier" aria-hidden="true">${cardDef.rarityLabel}</span>` +
       `</div>` +
-      `<div class="art-window">` +
-      `<i class="win-pattern" style="background-image:${patternStyle}"></i>` +
-      `<i class="art-floor-shadow"></i>` +
-      `<div class="art-subject"><img class="art-img" src="${cardDef.fullArtImage}" alt="${cardDef.name}"></div>` +
-      `<i class="art-vignette"></i>` +
-      `<i class="foil-holo"></i>` +
-      `<i class="foil-glare"></i>` +
-      `<i class="foil-clearcoat"></i>` +
+      `<div class="win-stage${cardDef.pandaPhoto ? ' has-photo' : ''}">` +
+      (cardDef.pandaPhoto
+        ? `<img class="win-photo" src="${cardDef.pandaPhoto}" alt="${cardDef.name}">`
+        : `<div class="subject-wrap"><img class="subject-img" src="${cardDef.fullArtImage}" alt="${cardDef.name}"></div>`) +
+      `<i class="win-holo"></i>` +
+      `<i class="win-sparkle"></i>` +
+      `<i class="win-glare"></i>` +
+      (cardDef.hero ? `<div class="hero-num${cardDef.heroSm ? ' sm' : ''}">${heroInner}</div>` : '') +
       `</div>` +
-      (cardDef.hero ? `<div class="card-hero-num${cardDef.heroSm ? ' sm' : ''}">${cardDef.heroHtml || cardDef.hero}${cardDef.heroNote ? `<span class="hero-note">${cardDef.heroNote}</span>` : ''}</div>` : '') +
-      `<div class="card-plaque">` +
+      `<div class="plate infoplate">` +
       (cardDef.faceMain ? `<p class="card-face-main">${cardDef.faceMain}</p>` : '') +
+      (cardDef.faceExtra ? `<p class="card-face-extra">${cardDef.faceExtra}</p>` : '') +
       (cardDef.faceSub ? `<p class="card-face-sub">${cardDef.faceSub}</p>` : '') +
+      (cardDef.faceSubLabel ? `<p class="card-face-subrow"><span class="sub-lbl">${cardDef.faceSubLabel}</span><span class="sub-val">${cardDef.faceSubValue}</span></p>` : '') +
       `</div>` +
-      `<div class="card-collect-row">` +
-      `<span class="cc-no">NO. ${cardDef.serial}</span>` +
-      `<span class="cc-series">A股风云录 · ${seriesName}</span>` +
-      `<span class="cc-rarity"><i class="rarity-gems">${cardDef.rarityMark}</i>${cardDef.rarityLabel}</span>` +
+      `<div class="collect-strip">` +
+      `<span>NO. ${cardDef.serial}</span>` +
+      `<span class="mid">A股风云录 · ${seriesName}</span>` +
+      `<span class="r">${cardDef.rarityMark} ${cardDef.rarityLabel}</span>` +
+      `</div>` +
+      `</div>` +
       `</div>` +
       `<i class="frame-holo"></i>` +
       `</div>`
@@ -1198,6 +1207,7 @@ function spawnPackCards() {
     el.addEventListener('click', (e) => {
       if (cardObj.phase !== 'fanned') return;
       e.stopPropagation();
+      if (swallowInspectClick) { swallowInspectClick = false; return; } // 刚才是拖动旋转，不是点按
       if (!cardObj.revealed) {
         flipCard(cardObj);
         return;
@@ -1300,7 +1310,7 @@ function stepCardOrbit(c) {
 
 function hitTestHoveredCard() {
   if (showcaseCard) {
-    if (!gyroActive) {
+    if (!gyroActive && !inspectDrag) {
       const cardW = packWidth * 0.84 * 1.35;
       const cardH = cardW * 1.4;
       showcaseCard.hx = clamp((pointer.x - window.innerWidth / 2) / cardW + 0.5, 0, 1);
@@ -1310,7 +1320,7 @@ function hitTestHoveredCard() {
   }
 
   if (zoomedCard) {
-    if (!gyroActive) {
+    if (!gyroActive && !inspectDrag) {
       const cardW = packWidth * 0.84 * 1.38;
       const cardH = cardW * 1.4;
       const hx = (pointer.x - window.innerWidth / 2) / cardW + 0.5;
@@ -1374,6 +1384,7 @@ function spawnShowcaseCard(def, foilLabel = null) {
 
   el.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (swallowInspectClick) { swallowInspectClick = false; return; } // 刚才是拖动旋转，不是点按
     sound.call('click');
     dismissShowcaseCard();
   });
@@ -1481,6 +1492,9 @@ resetBinderBtn.addEventListener('click', () => {
 binderGrid.addEventListener('click', (e) => {
   const slotBtn = e.target.closest('.binder-slot.unlocked');
   if (!slotBtn) return;
+  // 必须拦截冒泡：window 全局 click 会无条件收起 showcase/zoom——
+  // 不拦截的话展示卡刚 spawn 就被同一次点击关掉（真机「册内点击不能展示」的根源）
+  e.stopPropagation();
   const def = CARD_POOL.find((c) => c.id === slotBtn.dataset.cardId);
   if (!def) return;
   sound.call('click');
@@ -1876,6 +1890,56 @@ window.addEventListener('pointercancel', () => {
   pointer.down = false;
 });
 
+/* ---------- 检视态手指拖动旋转（?v=7，样卡同款 pointer 拖动倾斜） ----------
+   检视（图鉴展示卡 / 扇形放大卡）时按住卡面拖动即可旋转：拖动量映射到 hx/hy，
+   引擎既有的 rx/ry 弹簧与 --px/--py/--hyp 全息随之走。陀螺仪保留为第二输入，
+   拖动进行时以拖动为准（hitTest 的指针映射与陀螺仪回调都让行，见两处 guard）。
+   拖动距离 >10px 时吞掉随之而来的 click，避免拖完顺手把卡收起/翻面。 */
+let inspectDrag = null;
+let swallowInspectClick = false;
+
+function inspectTargetForEvent(e) {
+  if (showcaseCard && showcaseCard.el.contains(e.target)) return showcaseCard;
+  if (zoomedCard && zoomedCard.el.contains(e.target)) return zoomedCard;
+  return null;
+}
+
+scene.addEventListener('pointerdown', (e) => {
+  const target = inspectTargetForEvent(e);
+  if (!target) return;
+  inspectDrag = {
+    target,
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    startHx: target.hx,
+    startHy: target.hy,
+    dist: 0,
+  };
+  try { target.el.setPointerCapture(e.pointerId); } catch { /* 捕获失败无妨：window 监听兜底 */ }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!inspectDrag || e.pointerId !== inspectDrag.pointerId) return;
+  const d = inspectDrag;
+  const dx = e.clientX - d.startX;
+  const dy = e.clientY - d.startY;
+  d.dist = Math.max(d.dist, Math.hypot(dx, dy));
+  const rect = d.target.el.getBoundingClientRect();
+  const w = Math.max(80, rect.width);
+  const h = Math.max(110, rect.height);
+  d.target.hx = clamp(d.startHx + dx / (w * 0.85), 0, 1);
+  d.target.hy = clamp(d.startHy + dy / (h * 0.85), 0, 1);
+});
+
+function endInspectDrag(e) {
+  if (!inspectDrag || (e && e.pointerId !== inspectDrag.pointerId)) return;
+  if (inspectDrag.dist > 10) swallowInspectClick = true;
+  inspectDrag = null;
+}
+window.addEventListener('pointerup', endInspectDrag);
+window.addEventListener('pointercancel', endInspectDrag);
+
 document.documentElement.addEventListener('pointerleave', () => {
   pointer.inside = false;
   pointer.down = false;
@@ -2121,6 +2185,7 @@ let gyroSamples = [];
 
 function handleOrientation(e) {
   if (e.beta == null || e.gamma == null) return;
+  if (inspectDrag) return; // 手指拖动进行时以拖动为准，陀螺仪让行（?v=7）
   const target = showcaseCard || zoomedCard;
   if (!gyroZero) {
     gyroSamples.push([e.beta, e.gamma]);
@@ -2176,13 +2241,16 @@ function saveCardPng(def) {
     rare: ['#3a3e45', '#141518', '#ccd2dc'],
     common: ['#3a3e45', '#141518', '#ccd2dc'],
   }[def.rarity] || ['#3a3e45', '#141518', '#ccd2dc'];
-  const art = def.artSvg.replace(
-    '<svg ',
-    `<svg x="45" y="66" width="660" height="472" preserveAspectRatio="xMidYMid ${def.artFit === 'cover' ? 'slice' : 'meet'}" `
-  );
+  const art = def.pandaPhoto
+    ? `<image href="${def.pandaPhoto}" x="45" y="66" width="660" height="472" preserveAspectRatio="xMidYMid slice"/>`
+    : def.artSvg.replace(
+        '<svg ',
+        `<svg x="45" y="66" width="660" height="472" preserveAspectRatio="xMidYMid ${def.artFit === 'cover' ? 'slice' : 'meet'}" `
+      );
   const nameFs = def.name.length > 5 ? 56 : 68;
   // 保存图只带核心字段（卡面同款），长介绍走检视页「详细介绍」浮层
-  const traitLines = wrapChars([def.hero, def.heroNote, def.faceMain, def.faceSub].filter(Boolean).join(' · '), 17, 2);
+  const subText = def.faceSub || (def.faceSubLabel ? `${def.faceSubLabel} ${def.faceSubValue}` : '');
+  const traitLines = wrapChars([def.hero, def.heroNote, def.faceMain, def.faceExtra, subText].filter(Boolean).join(' · '), 17, 2);
   const detailLines = [];
   for (const [k, v] of (def.detailLines || []).slice(0, 4)) {
     for (const ln of wrapChars(`${k}：${v}`, 27, 1)) {

@@ -2,7 +2,8 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=6';
+import { PACKS, CARDS } from './cards-data.js?v=7';
+import { PANDA_ART } from './panda-art.js?v=7';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -442,10 +443,35 @@ const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 /* ?v=6 分层主体：六类主体各自是「立在画窗台面上的实体物件」，画窗场景由卡面 CSS 按 kind 着色，
    主体 SVG 透明底（除妖股 K 线与战法沙盘自带板面），投影/倒影由卡面层承担 */
 const SCENE_PATTERN = { yaogu: 'kline', youzi: 'guilloche', egg: 'guilloche', lianghua: 'grid', zhanfa: 'steps', heihua: 'wave', yulu: 'quote' };
+
+/* ?v=7 妖股 K 线清理（对齐样卡图表）：数据 SVG 自带红色半透明底衬 + 红色虚线边框，
+   在墨蓝黑画窗上又脏又抢眼——全部剥掉，换样卡同款细金虚线框 + 蜡烛渐变（涨红跌绿纵向渐变）
+   + 底部地面光晕；网格线与起止价标注保留（与样卡一致）。 */
+function cleanChartSVG(raw) {
+  let s = String(raw || '');
+  // 剥数据自带的不透明底板（蜡烛要直接浮在画窗场景上，同样卡）
+  s = s.replace(/<rect x="0" y="0" width="320" height="196" fill="#0d1117"\/>/, '');
+  // 剥红色底衬与红色虚线边框（两种已知形态：fill-opacity .10 的实心衬 + dasharray 的描边框）
+  s = s.replace(/<rect[^>]*fill="#e63a46" fill-opacity="0\.10"\/>/, '');
+  s = s.replace(/<rect[^>]*stroke="#e63a46"[^>]*stroke-dasharray="3 3"\/>/,
+    '<rect x="8" y="12" width="272" height="168" fill="none" stroke="#ffb340" stroke-opacity="0.20" stroke-dasharray="3 3"/>');
+  // 注入渐变定义（插在第一个元素之前，保证 defs 在引用前）
+  const defs = '<defs>' +
+    '<linearGradient id="cgUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a5c"/><stop offset="0.45" stop-color="#f0443a"/><stop offset="1" stop-color="#c22333"/></linearGradient>' +
+    '<linearGradient id="cgDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc84"/><stop offset="1" stop-color="#0f7a44"/></linearGradient>' +
+    '</defs>';
+  s = s.replace(/(<svg[^>]*>)/, '$1' + defs);
+  // 蜡烛实体填充换渐变（影线 stroke 保持原色；此时红色填充只剩蜡烛实体与个别标注点）
+  s = s.replace(/fill="#e63a46"/g, 'fill="url(#cgUp)"');
+  s = s.replace(/fill="#19a05a"/g, 'fill="url(#cgDn)"');
+  // 底部地面光晕（垫在蜡烛之下、网格之上：插在虚线框之后）
+  s = s.replace(/(stroke-dasharray="3 3"\/>)/, '$1<ellipse cx="150" cy="180" rx="128" ry="6" fill="#ffb340" opacity="0.10"/>');
+  return s;
+}
 function artFor(c) {
   switch (c.kind) {
-    // 妖股 K 线剥掉数据自带的不透明底板矩形，蜡烛直接浮在画窗墨蓝黑场景上（同案卡）
-    case 'yaogu': return { svg: String(c.chart || '').replace(/<rect x="0" y="0" width="320" height="196" fill="#0d1117"\/>/, ''), vb: '0 0 320 196', fit: 'contain' };
+    // 妖股 K 线：清理数据自带红衬/红框后，蜡烛直接浮在画窗墨蓝黑场景上（同样卡）
+    case 'yaogu': return { svg: cleanChartSVG(c.chart), vb: '0 0 320 196', fit: 'contain' };
     case 'youzi': return { svg: medallionSVG(MEDAL_CHAR[c.id] || c.name[0], '江 湖 传 说', '席 位 · 传 说'), vb: '0 0 320 300', fit: 'contain' };
     case 'egg':
       return c.id === 'egg-lidaxiao'
@@ -455,8 +481,11 @@ function artFor(c) {
     case 'zhanfa': return { svg: sandTableSVG(c.diagram), vb: '0 0 320 300', fit: 'contain' };
     case 'heihua': return { svg: signSVG(c.name, c.name === '关灯吃面'), vb: '0 0 320 300', fit: 'contain' };
     case 'yulu':
+      // ?v=7：熊猫头三张（流泪吃面/捂脸/抱大腿）改用真实梗图风格图（panda-art.js，AI 生成），
+      // 满幅进画窗；其余熊猫头形态卡（韭菜自画像/绿了绿了）仍用程序场景图，但同样满幅呈现，
+      // 不再走拍立得白边+胶带（photoSVG 退役）。呈现方式由 CARD_POOL 的 pandaPhoto 字段决定。
       return c.form === 'panda'
-        ? { svg: photoSVG(c.panda), vb: '0 0 320 300', fit: 'contain' }
+        ? { svg: PANDA_ART[c.panda] ? '' : pandaSVG(c.panda), vb: '0 0 320 300', fit: 'cover', photo: PANDA_ART[c.panda] || null }
         : { svg: tabletSVG(c.quote), vb: '0 0 320 300', fit: 'contain' };
     default: return { svg: signSVG(c.name, false), vb: '0 0 320 300', fit: 'contain' };
   }
@@ -494,10 +523,15 @@ function faceFields(c) {
         // 英雄数字通俗化（验收第 5 项）：不用「×N」符号写法，改「涨幅 N 倍」直白格式；
         // hero 存纯文本（保存卡图 canvas 绘制用），heroHtml 给 DOM 卡面做字阶分化（数字保持英雄字阶，「涨幅/倍」小字）
         hero: `涨幅 ${c.multiple} 倍`,
-        heroHtml: `<span class="hero-unit">涨幅</span>${c.multiple}<span class="hero-unit">倍</span>`,
+        // ?v=7 样卡英雄结构：涨幅（小标签）+ 数字（英雄字阶）+ 倍（单位），CSS 类与样卡一一对应
+        heroHtml: `<span class="hero-lbl">涨幅</span><span class="hero-big">${c.multiple}</span><span class="hero-unit">倍</span>`,
         heroSm: false,
+        // ?v=7 信息板对齐样卡三行：区间（主行）/ 题材（副行）/ 收盘价（标签+值分列行）
         faceMain: c.intervalText || '',
-        faceSub: `收盘 ${c.lowClose} → ${c.highClose}`,
+        faceExtra: c.theme || '',
+        faceSub: '',
+        faceSubLabel: '收盘价',
+        faceSubValue: `${c.lowClose} → ${c.highClose}`,
       };
     case 'youzi':
     case 'egg':
@@ -610,6 +644,7 @@ export const CARD_POOL = CARDS.map((c) => {
   const art = artFor(c);
   const { tag, trait } = tagTrait(c);
   const face = faceFields(c);
+  const fullArtImage = art.photo || svgUri(art.svg);
   return {
     id: c.id,
     serial: c.serial,
@@ -622,6 +657,11 @@ export const CARD_POOL = CARDS.map((c) => {
     heroSm: face.heroSm,
     faceMain: face.faceMain,
     faceSub: face.faceSub,
+    faceExtra: face.faceExtra || '',
+    faceSubLabel: face.faceSubLabel || '',
+    faceSubValue: face.faceSubValue || '',
+    // 熊猫头卡：满幅照片进画窗（真实梗图或程序场景图），卡面走 .win-photo 呈现
+    pandaPhoto: c.form === 'panda' ? fullArtImage : null,
     tag,
     trait,
     intro: trait,
@@ -643,7 +683,7 @@ export const CARD_POOL = CARDS.map((c) => {
     artFit: art.fit,
     artSvg: art.svg,
     artVB: art.vb,
-    fullArtImage: svgUri(art.svg),
+    fullArtImage,
     detailLines: detailLines(c),
     character: { image: '', rigged: false },
     foilVariants: [],

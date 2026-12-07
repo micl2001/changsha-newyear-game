@@ -3940,3 +3940,302 @@ button.console-item:active { scale: 0.97; }
   .binder-tabs { padding: 10px 14px 2px; }
   .binder-history-view { padding: 12px 14px 18px; }
 }
+
+/* ============================================================
+   17 · ?v=7 样卡原样移植（唯一标准 = sample-card/ 上纬新材 UR 样卡）
+   ------------------------------------------------------------
+   ?v=6 的失败复盘：卡面是在 prism 旧绝对定位版式上「叠加」Z 层，不是样卡结构——
+   英雄数字被信息板盖住（二维重叠）、框体用暗色渐变不是厚亮金属 bevel、
+   画窗压着原版大面积玻璃带、.card-face 的 isolation 把 preserve-3d 压平（悬浮感丢失）。
+   ?v=7 改为结构性移植：DOM = .face-frame > .face-inner(flex 列) > nameplate /
+   win-stage / infoplate / collect-strip；CSS 数值逐项照抄样卡（cqw、translateZ、
+   渐变、阴影），只换数据与 kind 主体。引擎（扇形/翻卡/检视/保存图）围绕此结构接线。
+   §7/§13/§16 中旧版式类（.card-title-row/.art-window/.card-plaque/.card-hero-num/
+   .card-collect-row/.tier-medal/.win-pattern/.art-subject）的规则自此成为死规则，
+   不再有对应元素（fallback 人物卡分支仍用旧类，不受影响）。
+   ============================================================ */
+
+/* 17.0 解除压平：isolation 是分组属性，会把后代 preserve-3d 压成 flat。
+   样卡链每一层都 preserve-3d、无分组属性——照此办理（悬浮感根治）。 */
+.card-face { isolation: auto; }
+
+/* 17.1 卡边：样卡三层错位卡边（暖棕金属深影 + 纵向错位 1/2/3px） */
+.card-edge:nth-child(1) { transform: translateZ(-3px) translateY(1px); background: #2c2210; }
+.card-edge:nth-child(2) { transform: translateZ(-6px) translateY(2px); background: #1d1608; }
+.card-edge:nth-child(3) { transform: translateZ(-9px) translateY(3px); background: #100b04; box-shadow: 0 18px 34px rgba(0, 0, 0, 0.65); }
+
+/* 17.2 框体金属：样卡 UR 原值 + 同精神的其余四档（多段亮金属 bevel，不是暗色单渐变） */
+.card { --frame-metal: linear-gradient(155deg, #fdf3d0 0%, #d8b25c 22%, #6e5a1e 48%, #ecd28c 72%, #54450f 100%); }
+.card.rarity-secret { --frame-metal: linear-gradient(155deg, #ffe98f 0%, #d4a017 22%, #8a1414 48%, #e8b64c 72%, #7a0e18 100%); }
+.card.rarity-ultra { --frame-metal: linear-gradient(155deg, #ffe9d6 0%, #e3a68b 22%, #8a4a38 48%, #eec39f 72%, #6e3428 100%); }
+.card.rarity-holo { --frame-metal: linear-gradient(155deg, #fdf3d0 0%, #d8b25c 22%, #6e5a1e 48%, #ecd28c 72%, #54450f 100%); }
+.card.rarity-rare { --frame-metal: linear-gradient(155deg, #ffffff 0%, #c9ced6 22%, #5f666f 48%, #dfe3e8 72%, #43484f 100%); }
+.card.rarity-common { --frame-metal: linear-gradient(155deg, #cfd3d9 0%, #828893 22%, #3c4046 48%, #9aa0a8 72%, #26292e 100%); }
+
+/* 17.3 框体（样卡 .face）：金属渐变 + 2.6cqw 内边距成框 + 内侧 bevel 高光/压暗 */
+.face-frame {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  transform: translateZ(0px); transform-style: preserve-3d;
+  background: var(--frame-metal);
+  padding: 2.6cqw;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.75),
+    inset 0 -2px 3px rgba(60, 0, 0, 0.55),
+    inset 1px 0 1px rgba(255, 255, 255, 0.35),
+    inset -1px 0 2px rgba(60, 0, 0, 0.4);
+}
+
+/* 17.4 内板（样卡 .inner）：深色渐变 + flex 纵列（铭牌/画窗/信息板/收藏条依次排流） */
+.face-inner {
+  position: relative; width: 100%; height: 100%;
+  border-radius: 3.4cqw;
+  background: linear-gradient(168deg, #191b20 0%, #101216 55%, #0b0c0f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 0 22px rgba(0, 0, 0, 0.55);
+  padding: 3.4cqw 3.4cqw 2.6cqw;
+  display: flex; flex-direction: column;
+  transform-style: preserve-3d;
+}
+
+/* 17.5 板件基底（样卡 .plate）：铭牌板与信息板共用的金属暗板 */
+.plate {
+  position: relative;
+  border-radius: 2.2cqw;
+  background: linear-gradient(180deg, #2b2e35 0%, #1b1d22 58%, #141519 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.7),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.35),
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* 17.6 铭牌板（样卡 .nameplate，Z 11px）：卡名宋黑 + 代码描边 chip + 圆形档位章 */
+.nameplate {
+  transform: translateZ(11px);
+  display: flex; align-items: center; gap: 2.6cqw;
+  padding: 2.2cqw 3.2cqw;
+}
+.np-name {
+  font-family: var(--font-display); font-weight: 900;
+  font-size: 7.4cqw; letter-spacing: 0.06em; color: #f7ead0;
+  text-shadow: 0 1px 0 #000, 0 0 14px rgba(255, 179, 64, 0.18);
+  white-space: nowrap;
+}
+.np-name.lg { font-size: 6.2cqw; }
+.np-code {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 4.6cqw; letter-spacing: 0.14em; color: #c9a44e;
+  border: 1px solid rgba(201, 164, 78, 0.45); border-radius: 1.2cqw;
+  padding: 0.4cqw 1.6cqw; margin-top: 0.6cqw; white-space: nowrap;
+}
+.np-tier {
+  margin-left: auto; flex: none;
+  width: 9.2cqw; height: 9.2cqw; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700;
+  font-size: 4.4cqw; letter-spacing: 0.05em; color: #33240a;
+  background: radial-gradient(circle at 32% 28%, #fff6d8 0%, var(--pin-metal) 55%, color-mix(in srgb, var(--pin-metal) 58%, #000) 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.8), inset 0 -2px 4px rgba(90, 50, 0, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* 17.7 画窗（样卡 .window，Z 3px）：凹陷深窗；底色按 kind（妖股 = 样卡墨蓝黑原值）。
+   旧 §16 的大面积斜向玻璃带（压平画窗的元凶）随旧结构退役，不再移植。 */
+.win-stage {
+  position: relative; margin-top: 3cqw; border-radius: 2.4cqw;
+  transform: translateZ(3px); transform-style: preserve-3d;
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 2.2cqw 2.2cqw 0;
+  background: linear-gradient(180deg, #0d1522 0%, #0a0f18 60%, #070b12 100%);
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.92),
+    inset 0 -14px 24px rgba(30, 80, 150, 0.28),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(120, 170, 255, 0.10),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card.kind-youzi .win-stage, .card.kind-egg .win-stage {
+  background: radial-gradient(120% 90% at 50% 30%, #221a10 0%, #14100a 55%, #0a0805 100%);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.92), inset 0 -14px 24px rgba(150, 100, 30, 0.22), inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 214, 130, 0.10), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card.kind-lianghua .win-stage {
+  background: linear-gradient(180deg, #0c1220 0%, #0a0e18 60%, #060a12 100%);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.92), inset 0 -14px 24px rgba(40, 110, 200, 0.26), inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(120, 180, 255, 0.10), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card.kind-zhanfa .win-stage {
+  background: linear-gradient(180deg, #141a14 0%, #0f130e 60%, #090c08 100%);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.92), inset 0 -14px 24px rgba(90, 130, 60, 0.20), inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(190, 230, 150, 0.08), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card.kind-heihua .win-stage {
+  background: linear-gradient(180deg, #171310 0%, #100d0a 60%, #0a0806 100%);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.92), inset 0 -14px 24px rgba(160, 110, 40, 0.20), inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 210, 140, 0.08), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card.kind-yulu .win-stage {
+  background: linear-gradient(180deg, #131711 0%, #0e120c 60%, #080a06 100%);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.92), inset 0 -14px 24px rgba(90, 140, 70, 0.20), inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(200, 240, 170, 0.08), 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* 熊猫头满幅照片窗：照片铺满画窗（无白边/无胶带/无红噪点），全息层在照片之上 */
+.win-stage.has-photo { padding: 0; overflow: hidden; }
+.win-photo {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+
+/* 17.8 主体（样卡 .chart-wrap，Z 13px）：浮在画窗台面上，带投影；
+   倒影只在检视/展示态开（.hovered 含放大检视与展示卡，扇形静置不开，省性能） */
+.subject-wrap {
+  transform: translateZ(13px);
+  position: relative; flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.subject-img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55));
+}
+.card.hovered .subject-img, .card.showcase-card .subject-img {
+  -webkit-box-reflect: below 0px linear-gradient(transparent 58%, rgba(255, 255, 255, 0.15));
+}
+
+/* 17.9 画窗全息三层（样卡原方：角度驱动，静止干净；位置跟引擎 --px/--py，强度跟 --hyp） */
+.win-holo {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background-image:
+    radial-gradient(58% 46% at calc(var(--px) * 1%) calc(var(--py) * 1%), rgba(255, 244, 214, 0.5) 0%, rgba(255, 244, 214, 0.12) 42%, transparent 68%),
+    linear-gradient(115deg, transparent 30%, rgba(230, 58, 70, 0.5) 42%, rgba(255, 122, 47, 0.5) 50%, rgba(255, 179, 64, 0.55) 58%, transparent 72%);
+  background-size: 100% 100%, 220% 220%;
+  background-position: 0 0, calc(var(--px) * 1%) calc(var(--py) * 1%);
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: radial-gradient(88% 84% at 50% 46%, transparent 52%, #000 88%);
+  mask-image: radial-gradient(88% 84% at 50% 46%, transparent 52%, #000 88%);
+  opacity: calc(var(--hyp) * 0.42);
+}
+.card.rarity-secret .win-holo { opacity: calc(var(--hyp) * 0.58); }
+.card.rarity-ultra .win-holo { opacity: calc(var(--hyp) * 0.50); }
+.card.rarity-rare .win-holo { opacity: calc(var(--hyp) * 0.30); }
+.card.rarity-common .win-holo { opacity: calc(var(--hyp) * 0.18); }
+.win-sparkle {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background-image:
+    radial-gradient(rgba(255, 240, 200, 0.95) 0.7px, transparent 1.3px),
+    radial-gradient(rgba(255, 210, 120, 0.8) 0.6px, transparent 1.2px);
+  background-size: 13px 13px, 21px 21px;
+  background-position: calc(var(--px) * 0.14px) calc(var(--py) * 0.14px), calc(var(--px) * -0.1px) calc(var(--py) * -0.1px);
+  mix-blend-mode: screen;
+  opacity: calc(var(--hyp) * 0.30);
+}
+.win-glare {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background: radial-gradient(58% 46% at calc(var(--px) * 1%) calc(var(--py) * 1%), rgba(255, 244, 214, 0.5) 0%, rgba(255, 244, 214, 0.12) 42%, transparent 68%);
+  mix-blend-mode: overlay;
+  opacity: calc(0.25 + var(--hyp) * 0.65);
+}
+
+/* 17.10 英雄数字（样卡 .hero，Z 24px）：流内负边距半骑画窗下缘——
+   结构上在画窗内部、信息板之前，二维永不重叠（?v=6 被盖住的根治） */
+.hero-num {
+  position: relative; z-index: 3;
+  transform: translateZ(24px);
+  margin: -5.6cqw 0 -0.4cqw;
+  text-align: right; padding-right: 2.4cqw;
+  pointer-events: none;
+}
+.hero-num .hero-lbl {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 4.6cqw; letter-spacing: 0.34em; color: #ffd98a;
+  text-shadow: 0 1px 2px #000, 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.hero-num .hero-big {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700;
+  font-size: 14.6cqw; line-height: 0.98; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff8dd 8%, #ffd454 42%, #e39a12 74%, #ffe98f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.55));
+}
+.hero-num .hero-unit {
+  font-family: var(--font-display); font-weight: 900; font-size: 6.4cqw;
+  background: linear-gradient(180deg, #fff8dd 8%, #ffd454 42%, #e39a12 74%, #ffe98f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+}
+.hero-num.sm .hero-big { font-size: 10.2cqw; }
+.hero-num .hero-note {
+  display: block; margin-top: 0.6cqw;
+  font: 500 3.4cqw/1.4 var(--font-ui); letter-spacing: 0.12em;
+  color: rgba(232, 226, 212, 0.78); text-shadow: 0 1px 2px #000;
+}
+
+/* 17.11 信息板（样卡 .infoplate，Z 9px）：高度随内容——行在才占位，不留大片空黑 */
+.infoplate {
+  transform: translateZ(9px);
+  margin-top: 3.2cqw;
+  padding: 2.4cqw 3.2cqw 2.6cqw;
+}
+.infoplate .card-face-main {
+  margin: 0;
+  font: 600 4.3cqw/1.5 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: #ece7d9;
+}
+.card.kind-yaogu .infoplate .card-face-main {
+  font-family: "Barlow Condensed", "Arial Narrow", monospace;
+  font-size: 5.2cqw; letter-spacing: 0.1em; color: #e8e2d4;
+  white-space: nowrap;
+}
+.infoplate .card-face-extra {
+  margin: 1.3cqw 0 0;
+  font: 500 3.7cqw/1.5 var(--font-ui); letter-spacing: 0.05em;
+  color: #9a917e;
+}
+.infoplate .card-face-sub {
+  margin: 1.2cqw 0 0;
+  font: 500 3.5cqw/1.5 var(--font-ui);
+  color: #9a917e;
+}
+.infoplate .card-face-subrow {
+  margin: 1cqw 0 0;
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.infoplate .card-face-subrow .sub-lbl { font-size: 3.5cqw; color: #c9a44e; letter-spacing: 0.2em; }
+.infoplate .card-face-subrow .sub-val {
+  font-family: "Barlow Condensed", "Arial Narrow", monospace;
+  font-size: 4.7cqw; letter-spacing: 0.1em; color: #e6dfc9;
+}
+
+/* 17.12 收藏条（样卡 .strip）：内板底部细条，金线分隔 */
+.collect-strip {
+  margin-top: 2.8cqw; padding-top: 2.2cqw;
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 3.6cqw; letter-spacing: 0.16em; color: #8d8574;
+  border-top: 1px solid rgba(201, 164, 78, 0.28);
+}
+.collect-strip .mid { font-family: var(--font-display); letter-spacing: 0.3em; font-size: 3.5cqw; color: #a99e83; }
+.collect-strip .r { color: #ffd454; }
+
+/* 17.13 框环全息（样卡 .frame-holo）：mask 只留 2.6cqw 框环，color-dodge，静止近隐形 */
+.frame-holo {
+  position: absolute; inset: 0; border-radius: inherit; padding: 2.6cqw; pointer-events: none;
+  background: linear-gradient(115deg, #7a0e18, #e63a46 18%, #ff7a2f 36%, #ffb340 52%, #ffe066 66%, #fff6cf 78%, #ffb340 90%, #e63a46);
+  background-size: 220% 220%;
+  background-position: calc(var(--px) * 1%) calc(var(--py) * 1%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.10 + var(--hyp) * 0.55);
+}
+.card.rarity-secret .frame-holo { opacity: calc(0.10 + var(--hyp) * 0.55); }
+.card.rarity-ultra .frame-holo { opacity: calc(0.08 + var(--hyp) * 0.62); }
+.card.rarity-holo .frame-holo { opacity: calc(0.05 + var(--hyp) * 0.50); }
+.card.rarity-rare .frame-holo { opacity: calc(var(--hyp) * 0.22); }
+.card.rarity-common .frame-holo { opacity: 0; }
+
+/* 17.14 性能分级：lite（邻包/低帧设备）降低 Z 深度并关倒影；检视/展示态不受影响 */
+body.lite-carousel .card:not(.showcase-card):not(.hovered) .subject-wrap { transform: translateZ(7px); }
+body.lite-carousel .card:not(.showcase-card):not(.hovered) .subject-img { -webkit-box-reflect: none; }
+body.lite-carousel .card:not(.showcase-card):not(.hovered) .hero-num { transform: translateZ(14px); }
+body.lite-carousel .card:not(.showcase-card):not(.hovered) .nameplate { transform: translateZ(7px); }
