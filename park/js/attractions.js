@@ -559,96 +559,172 @@ function buildLake(spot) {
   return rec;
 }
 
-/* ---------------- 4. 星环摩天轮 ---------------- */
+/* ---------------- 4. 星环摩天轮（伦敦眼式悬臂重构） ---------------- */
 function buildWheel(spot) {
   const grp = new THREE.Group();
   const rec = newRec('wheel', grp);
-  const steel = [], stone = [], gold = [], lantGeos = [];
-  // 登舱平台
-  stone.push(paint(cylAt(8.6, 9.2, 0.5, 30, 0, 0.25, 0), 0x767b82, stoneNoise));
-  stone.push(paint(cylAt(6.4, 6.9, 0.32, 26, 0, 0.66, 0), 0x84898f, stoneNoise));
-  stone.push(paint(boxAt(4.6, 0.24, 1.6, 0, 0.12, 6.4), 0x82868c, stoneNoise));
-  // A 形支架（四根斜撑汇于轮毂）
-  const hubY = 19;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1])
-    steel.push(paint(strut(new THREE.Vector3(sx * 5.2, 0.4, sz * 2.0),
-      new THREE.Vector3(0, hubY - 0.4, sz * 0.6), 0.34, 0.34), 0x39445c));
-  steel.push(paint(boxAt(11.6, 0.5, 0.6, 0, 0.45, 2.0), 0x39445c));
-  steel.push(paint(boxAt(11.6, 0.5, 0.6, 0, 0.45, -2.0), 0x39445c));
-  const axle = cylAt(0.5, 0.5, 4.6, 12, 0, hubY, 0);
+  const rand = mulberry32(20270207);
+  const steel = [], stone = [], gold = [], dark = [], lantGeos = [];
+  const hubY = 19, R = 15, discZ = 0.8;
+  /* 登舱平台 + 向湖衔接小径 */
+  stone.push(paint(cylAt(9.6, 10.2, 0.5, 34, 0, 0.25, -2), 0x767b82, stoneNoise));
+  stone.push(paint(boxAt(11, 0.55, 10.5, 0, 0.28, 5.6), 0x84898f, stoneNoise));
+  stone.push(paint(boxAt(3.4, 0.18, 4.6, 0, 0.09, 13.2), 0x82868c, stoneNoise));
+  /* 悬臂 A 形支架：单侧后倾，双腿斜撑至轴承座 */
+  const legL0 = new THREE.Vector3(-6.4, 0.2, -8.2), legR0 = new THREE.Vector3(6.4, 0.2, -8.2);
+  const legL1 = new THREE.Vector3(-1.15, hubY - 0.5, -3.6), legR1 = new THREE.Vector3(1.15, hubY - 0.5, -3.6);
+  steel.push(paint(limb(legL0, legL1, 0.46, 0.3), 0x46586f));
+  steel.push(paint(limb(legR0, legR1, 0.46, 0.3), 0x46586f));
+  const midL = legL0.clone().lerp(legL1, 0.52), midR = legR0.clone().lerp(legR1, 0.52);
+  steel.push(paint(limb(midL, midR, 0.14, 0.14), 0x39445c));
+  steel.push(paint(boxAt(14.6, 0.6, 1.1, 0, 0.3, -8.2), 0x39445c));
+  stone.push(paint(boxAt(1.9, 0.5, 1.9, -6.4, 0.25, -8.2), 0x767b82, stoneNoise));
+  stone.push(paint(boxAt(1.9, 0.5, 1.9, 6.4, 0.25, -8.2), 0x767b82, stoneNoise));
+  stone.push(paint(boxAt(5.6, 1.5, 2.6, 0, 0.75, -10.6), 0x6d7278, stoneNoise));
+  // 轴承座 + 伸向湖面的轮轴
+  const housing = new THREE.CylinderGeometry(0.95, 0.95, 3.6, 16);
+  housing.rotateZ(Math.PI / 2);
+  housing.translate(0, hubY, -3.6);
+  steel.push(paint(housing, 0x39445c));
+  for (const sx of [-1, 1]) {
+    const cap = new THREE.CylinderGeometry(0.99, 0.99, 0.18, 16);
+    cap.rotateZ(Math.PI / 2);
+    cap.translate(sx * 1.86, hubY, -3.6);
+    gold.push(cap);
+  }
+  const axle = new THREE.CylinderGeometry(0.5, 0.5, 4.6, 14);
   axle.rotateX(Math.PI / 2);
-  gold.push(paint(axle, 0xffffff));
-  // 平台四角灯柱
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    steel.push(paint(cylAt(0.05, 0.07, 2.4, 6, sx * 7.4, 1.7, sz * 7.4), 0x2c2016));
-    lantGeos.push(...lanternGeo(0.2, sx * 7.4, 3.1, sz * 7.4));
+  axle.translate(0, hubY, -1.3);
+  gold.push(axle);
+  /* 平台顶棚 + 排队栏杆 + 售票亭 */
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    dark.push(paint(cylAt(0.06, 0.07, 3.2, 6, sx * 3.9, 2.15, 6.5 + sz * 2.3), 0x2c2016));
+  dark.push(paint(boxAt(8.6, 0.12, 5.6, 0, 3.8, 6.5), 0x2e3d55));
+  gold.push(boxAt(8.6, 0.1, 0.14, 0, 3.72, 9.32));
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 5; k++)
+      dark.push(paint(cylAt(0.035, 0.035, 0.95, 6, sx * 1.8, 1.03, 3.4 + k * 1.5), 0x2c2016));
+    const rail = new THREE.CylinderGeometry(0.04, 0.04, 6.2, 6);
+    rail.rotateX(Math.PI / 2);
+    rail.translate(sx * 1.8, 1.52, 6.4);
+    dark.push(paint(rail, 0x4a2b18));
   }
-  const steelMesh = new THREE.Mesh(mergeGeos(steel),
-    regStruct(rec, stdMat({ roughness: 0.55, metalness: 0.35 })));
-  const stoneMesh = new THREE.Mesh(mergeGeos(stone), regStruct(rec, stdMat({ roughness: 0.95 })));
-  const goldMesh = new THREE.Mesh(mergeGeos(gold), goldMat(rec));
-  const lantMesh = new THREE.Mesh(mergeGeos(lantGeos), lanternMat(rec, 2.0));
-  grp.add(steelMesh, stoneMesh, goldMesh, lantMesh);
-  // 转轮：双环 + 辐条 + 横撑 + 光环
+  dark.push(paint(boxAt(2.0, 2.3, 1.8, 4.6, 1.7, 8.8), 0x5f3420));
+  gold.push(boxAt(2.4, 0.13, 2.2, 4.6, 2.92, 8.8));
+  const boothGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.8),
+    regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c1006 }), 0xffc37a, 0x1c1006));
+  boothGlow.rotation.y = -Math.PI / 2;
+  boothGlow.position.set(3.58, 1.95, 8.8);
+  grp.add(boothGlow);
+  for (const sx of [-1, 1]) {
+    dark.push(paint(cylAt(0.05, 0.07, 2.6, 6, sx * 5.1, 1.85, 10.1), 0x2c2016));
+    lantGeos.push(...lanternGeo(0.21, sx * 5.1, 3.35, 10.1));
+  }
+  grp.add(new THREE.Mesh(mergeGeos(steel), regStruct(rec, stdMat({ roughness: 0.5, metalness: 0.4 }))));
+  grp.add(new THREE.Mesh(mergeGeos(stone), regStruct(rec, stdMat({ roughness: 0.95 }))));
+  grp.add(new THREE.Mesh(mergeGeos(gold), goldMat(rec)));
+  grp.add(new THREE.Mesh(mergeGeos(dark), regStruct(rec, stdMat({ roughness: 0.8 }))));
+  grp.add(new THREE.Mesh(mergeGeos(lantGeos), lanternMat(rec, 2.0)));
+  /* 转轮：双圈轮辋 + 环间连杆 + 64 根拉索辐条 */
   const rotor = new THREE.Group();
-  rotor.position.set(0, hubY, 0);
-  const R = 15;
-  const ringMat = regStruct(rec, stdMat({ roughness: 0.5, metalness: 0.4 }));
-  const ringGeos = [];
-  for (const sz of [-1, 1]) {
-    const ring = new THREE.TorusGeometry(R, 0.17, 10, 64);
-    ring.translate(0, 0, sz * 1.05);
-    ringGeos.push(paint(ring, 0x46586f));
+  rotor.position.set(0, hubY, discZ);
+  grp.add(rotor);
+  const rimSteel = [];
+  rimSteel.push(paint(new THREE.TorusGeometry(R, 0.09, 8, 96), 0x53617a));
+  rimSteel.push(paint(new THREE.TorusGeometry(R - 0.85, 0.08, 8, 88), 0x46586f));
+  for (let k = 0; k < 36; k++) {
+    const a = k / 36 * Math.PI * 2;
+    rimSteel.push(paint(limb(
+      new THREE.Vector3(Math.cos(a) * (R - 0.85), Math.sin(a) * (R - 0.85), 0),
+      new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0), 0.035, 0.035), 0x46586f));
   }
-  for (let k = 0; k < 12; k++) {
-    const a = k / 12 * Math.PI * 2;
-    const spoke = new THREE.CylinderGeometry(0.07, 0.07, R, 6);
-    spoke.translate(0, R / 2, 0);
-    spoke.rotateZ(a - Math.PI / 2); // +Y 转到 (cos a, sin a)，与吊舱/横撑同位
-    ringGeos.push(paint(spoke, 0x39445c));
-    const brace = boxAt(0.13, 0.13, 2.1, Math.cos(a) * R, Math.sin(a) * R, 0);
-    brace.rotateZ(a);
-    ringGeos.push(paint(brace, 0x39445c));
+  for (let k = 0; k < 64; k++) {
+    const a = k / 64 * Math.PI * 2;
+    const rt = (k % 2 === 0) ? R - 0.04 : R - 0.85;
+    rimSteel.push(paint(limb(
+      new THREE.Vector3(Math.cos(a - 0.1) * 1.15, Math.sin(a - 0.1) * 1.15, 0),
+      new THREE.Vector3(Math.cos(a) * rt, Math.sin(a) * rt, 0), 0.021, 0.021), 0x8b98ad));
   }
-  const ringMesh = new THREE.Mesh(mergeGeos(ringGeos), ringMat);
-  rotor.add(ringMesh);
-  const rimGlow = new THREE.Mesh(new THREE.TorusGeometry(R, 0.1, 8, 72),
+  rotor.add(new THREE.Mesh(mergeGeos(rimSteel),
+    regStruct(rec, stdMat({ roughness: 0.45, metalness: 0.5 }))));
+  // 轮毂 + 轮盖 + 金环灯徽
+  const hubGeos = [];
+  const hubC = new THREE.CylinderGeometry(1.45, 1.45, 1.0, 20);
+  hubC.rotateX(Math.PI / 2);
+  hubGeos.push(paint(hubC, 0x53617a));
+  const hubCap = new THREE.CylinderGeometry(1.0, 1.18, 0.4, 20);
+  hubCap.rotateX(Math.PI / 2);
+  hubCap.translate(0, 0, 0.62);
+  hubGeos.push(paint(hubCap, 0x39445c));
+  rotor.add(new THREE.Mesh(mergeGeos(hubGeos),
+    regStruct(rec, stdMat({ roughness: 0.45, metalness: 0.5 }))));
+  const hubRing = new THREE.TorusGeometry(0.86, 0.07, 8, 32);
+  hubRing.translate(0, 0, 0.84);
+  rotor.add(new THREE.Mesh(paint(hubRing, 0xffffff), goldMat(rec)));
+  const emblem = new THREE.Mesh(new THREE.CircleGeometry(0.7, 28),
+    regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c1006 }), 0xffb45e, 0x1c1006));
+  emblem.position.z = 0.85;
+  rotor.add(emblem);
+  // 轮辋外缘整圈灯带（点亮成光环）
+  const band = new THREE.Mesh(new THREE.TorusGeometry(R + 0.14, 0.085, 8, 96),
     regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c2736 }), 0xffc37a, 0x1c2736));
-  rotor.add(rimGlow);
-  for (const sz of [-1, 1]) {
-    const hubGlow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20),
-      regGlowBasic(rec, new THREE.MeshBasicMaterial({ color: 0x1c1006, side: THREE.DoubleSide }), 0xffb45e, 0x1c1006));
-    hubGlow.position.z = sz * 2.32;
-    if (sz < 0) hubGlow.rotation.y = Math.PI;
-    rotor.add(hubGlow);
+  rotor.add(band);
+  /* 18 个椭球胶囊舱：轮辋外侧悬挂，逐舱独立暖光强度 */
+  const cabinSteelGeos = [];
+  {
+    const bandG = new THREE.TorusGeometry(1.04, 0.055, 8, 28);
+    bandG.rotateX(Math.PI / 2);
+    bandG.scale(1.28, 1, 0.95);
+    cabinSteelGeos.push(paint(bandG, 0x8b98ad));
+    cabinSteelGeos.push(paint(boxAt(0.13, 0.8, 0.13, 0, 1.2, 0), 0x8b98ad));
+    const knuckle = new THREE.SphereGeometry(0.15, 10, 8);
+    knuckle.translate(0, 1.58, 0);
+    cabinSteelGeos.push(paint(knuckle, 0x8b98ad));
+    cabinSteelGeos.push(paint(boxAt(0.5, 0.16, 0.3, 0, -0.98, 0), 0x39445c));
   }
-  // 12 个灯笼吊舱
-  const cabinMat = lanternMat(rec, 2.3);
-  const cabinGeos = [];
-  cabinGeos.push(boxAt(0.08, 1.15, 0.08, 0, -0.55, 0));
-  cabinGeos.push(...lanternGeo(0.95, 0, -2.0, 0, 0.86));
-  const cabinGeoMerged = mergeGeos(cabinGeos.map(g => paint(g, 0xffffff)));
+  const cabinSteelGeo = mergeGeos(cabinSteelGeos);
+  const cabinSteelMat = regStruct(rec, stdMat({ roughness: 0.45, metalness: 0.5 }));
+  const shellGeo = new THREE.SphereGeometry(0.98, 18, 12);
+  shellGeo.scale(1.3, 0.92, 0.95);
+  paint(shellGeo, 0xffffff, (px, py, pz, c) => {
+    const t = THREE.MathUtils.clamp(py / 0.95, -1, 1);
+    c.set(0x232f42).lerp(new THREE.Color(0x51627e), (t + 1) / 2 * 0.7);
+  });
   const pivots = [];
-  for (let k = 0; k < 12; k++) {
-    const a = k / 12 * Math.PI * 2;
+  for (let k = 0; k < 18; k++) {
+    const a = k / 18 * Math.PI * 2;
     const pivot = new THREE.Group();
-    pivot.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
-    const cabin = new THREE.Mesh(cabinGeoMerged, cabinMat);
-    cabin.castShadow = true;
-    pivot.add(cabin);
+    pivot.position.set(Math.cos(a) * (R + 0.3), Math.sin(a) * (R + 0.3), 0);
+    const shellMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.18, metalness: 0.25,
+      emissive: 0xffa050, emissiveIntensity: 0.03
+    });
+    regGlowEmissive(rec, shellMat, 1.05 + rand() * 0.6);
+    const shell = new THREE.Mesh(shellGeo, shellMat);
+    shell.position.y = -1.58;
+    const hw = new THREE.Mesh(cabinSteelGeo, cabinSteelMat);
+    hw.position.y = -1.58;
+    pivot.add(shell, hw);
     rotor.add(pivot);
     pivots.push(pivot);
   }
-  grp.add(rotor);
-  regLight(rec, new THREE.PointLight(0xffa050, 0, 62, 2), 300).position.set(0, hubY, 4.5);
+  regLight(rec, new THREE.PointLight(0xffa050, 0, 66, 2), 320).position.set(0, hubY, 4.2);
+  const washL = regLight(rec, new THREE.SpotLight(0xff9a3c, 0, 60, 0.75, 1.0, 1.6), 1200);
+  washL.position.set(-6.5, 0.7, 10.2);
+  washL.target.position.set(0, 15, -1);
+  const washR = regLight(rec, new THREE.SpotLight(0xff9a3c, 0, 60, 0.75, 1.0, 1.6), 1200);
+  washR.position.set(6.5, 0.7, 10.2);
+  washR.target.position.set(0, 15, -1);
+  grp.add(washL.target, washR.target);
   grp.add(...rec.lights);
   rec.pool = makePool(12.5);
+  rec.pool.position.set(0, 0.14, 2);
   rec.update = dt => {
-    rotor.rotation.z -= dt * 0.1;
+    rotor.rotation.z -= dt * 0.08;
     for (const p of pivots) p.rotation.z = -rotor.rotation.z;
   };
   grp.position.set(spot.x, spot.y, spot.z);
-  grp.rotation.y = Math.atan2(0 - spot.x, 0 - spot.z); // 轮面朝向园心
+  grp.rotation.y = Math.atan2(LAKE.x - spot.x, LAKE.z - spot.z); // 轮盘悬挑朝向湖面
   return rec;
 }
 
