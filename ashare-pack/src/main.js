@@ -1,6 +1,6 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=8';
-import { createSoundController } from './sound.js?v=8';
-import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=8';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=9';
+import { createSoundController } from './sound.js?v=9';
+import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=9';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));

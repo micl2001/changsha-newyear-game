@@ -2,8 +2,8 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=8';
-import { PANDA_ART } from './panda-art.js?v=8';
+import { PACKS, CARDS } from './cards-data.js?v=9';
+import { PANDA_ART } from './panda-art.js?v=9';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
