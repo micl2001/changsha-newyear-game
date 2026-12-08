@@ -1,6 +1,6 @@
-import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=7';
-import { createSoundController } from './sound.js?v=7';
-import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=7';
+import { PACK_BRAND, PACK_THEMES, RARITY_META, MASCOT_CONFIG, CARD_POOL, CARD_BY_ID, PACKS, patternDataUri, cardBackSVG } from './cards-config.js?v=8';
+import { createSoundController } from './sound.js?v=8';
+import { getPackFrontURL, getPackBackURL, preloadPackTextures } from './packtex.js?v=8';
 
 const $ = (sel) => document.querySelector(sel);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -65,6 +65,8 @@ const nbLeft = $('#nbLeft');
 const nbRight = $('#nbRight');
 const swipePrev = $('#swipePrev');
 const swipeNext = $('#swipeNext');
+const scPrev = $('#scPrev');
+const scNext = $('#scNext');
 const packDots = $('#packDots');
 const binderTabs = $('#binderTabs');
 const showcaseBar = $('#showcaseBar');
@@ -958,7 +960,7 @@ function buildCardMarkup(cardDef, { foilVariant = null, showNew = false } = {}) 
       `</div>` +
       `<div class="collect-strip">` +
       `<span>NO. ${cardDef.serial}</span>` +
-      `<span class="mid">A股风云录 · ${seriesName}</span>` +
+      `<span class="mid">${seriesName}</span>` +
       `<span class="r">${cardDef.rarityMark} ${cardDef.rarityLabel}</span>` +
       `</div>` +
       `</div>` +
@@ -1215,7 +1217,10 @@ function spawnPackCards() {
       if (clockSec - cardObj.flippedAt < 0.24) return;
       sound.call('click');
       zoomedCard = zoomedCard === cardObj ? null : cardObj;
-      if (zoomedCard) requestGyro();
+      if (zoomedCard) {
+        fanNav = { list: cards.filter((c) => c.revealed) };
+        requestGyro();
+      }
     });
 
     return cardObj;
@@ -1355,8 +1360,9 @@ function hitTestHoveredCard() {
 }
 
 /* ---------- 图鉴弹窗渲染与 3D 独立检视 ---------- */
-function spawnShowcaseCard(def, foilLabel = null) {
+function spawnShowcaseCard(def, foilLabel = null, navCtx = null) {
   dismissShowcaseCard();
+  showcaseNav = navCtx;
   const foilVariant = FOIL_VARIANTS.find((f) => f.label === foilLabel) || null;
   const el = document.createElement('div');
   el.className = `card showcase-card rarity-${def.rarity} kind-${def.kind || 'misc'} settled revealed front-visible${def.personCard ? ' person-card' : ''}${foilVariant ? ` variant-${foilVariant.key}` : ''}`;
@@ -1395,7 +1401,46 @@ function dismissShowcaseCard() {
   if (!showcaseCard) return;
   showcaseCard.el.remove();
   showcaseCard = null;
+  showcaseNav = null;
 }
+
+/* ---------- ?v=8 展示态翻卡导航（与舞台换包箭头完全分离） ----------
+   典藏册打开的展示：showcaseNav.list = 当前册子筛选范围内已拥有卡（defs）；
+   开包扇形点开的放大：fanNav.list = 本包已翻开的卡对象。左右箭头只在
+   对应上下文内翻卡，绝不触碰 currentPackId / switchPack。 */
+let showcaseNav = null;
+let fanNav = null;
+let scNavShown = null;
+function syncShowcaseNav() {
+  const ctx = showcaseCard ? showcaseNav : zoomedCard ? fanNav : null;
+  const show = !!ctx && ctx.list.length > 1;
+  if (show === scNavShown) return;
+  scNavShown = show;
+  scPrev.hidden = !show;
+  scNext.hidden = !show;
+}
+function navShowcase(dir) {
+  closeDetail();
+  if (showcaseCard && showcaseNav && showcaseNav.list.length > 1) {
+    const list = showcaseNav.list;
+    const cur = list.findIndex((d) => d.id === showcaseCard.def.id);
+    const next = list[(cur + dir + list.length) % list.length];
+    sound.call('click');
+    spawnShowcaseCard(next, null, showcaseNav);
+    return;
+  }
+  if (zoomedCard && fanNav && fanNav.list.length > 1) {
+    const list = fanNav.list;
+    const cur = list.indexOf(zoomedCard);
+    if (cur < 0) return;
+    sound.call('click');
+    zoomedCard = list[(cur + dir + list.length) % list.length];
+  }
+}
+scPrev.addEventListener('pointerdown', (e) => e.stopPropagation());
+scNext.addEventListener('pointerdown', (e) => e.stopPropagation());
+scPrev.addEventListener('click', (e) => { e.stopPropagation(); navShowcase(-1); });
+scNext.addEventListener('click', (e) => { e.stopPropagation(); navShowcase(1); });
 
 let binderTab = 'all';
 function renderBinderGrid() {
@@ -1498,13 +1543,17 @@ binderGrid.addEventListener('click', (e) => {
   const def = CARD_POOL.find((c) => c.id === slotBtn.dataset.cardId);
   if (!def) return;
   sound.call('click');
+  // ?v=8 展示导航上下文：当前册子筛选范围内、已拥有的卡（按册子顺序）
+  const navList = (binderTab === 'all' ? CARD_POOL : CARD_POOL.filter((c) => c.packId === binderTab))
+    .filter((c) => (binderState.owned[c.id] || 0) > 0);
   closeBinder();
 
   const onStage = stageState === 'spread' && cards.find((c) => c.def.id === def.id && c.revealed);
   if (onStage) {
+    fanNav = { list: cards.filter((c) => c.revealed) };
     zoomedCard = onStage;
   } else {
-    spawnShowcaseCard(def, null);
+    spawnShowcaseCard(def, null, { list: navList });
   }
 });
 
@@ -2100,6 +2149,7 @@ function updateSelectorUI() {
 }
 
 function switchPack(idx) {
+  if (showcaseCard || zoomedCard) return; // ?v=8 双保险：展示态绝不换包（箭头串台修复）
   if (stageState !== 'enter' && stageState !== 'idle' && stageState !== 'empty') return;
   if (tearState.p.to > 0) return;
   const next = (idx + PACK_THEMES.length) % PACK_THEMES.length;
@@ -2265,7 +2315,7 @@ function saveCardPng(def) {
     `<stop offset="0" stop-color="${tier[0]}"/><stop offset="1" stop-color="${tier[1]}"/></linearGradient></defs>` +
     `<rect width="${W}" height="${H}" rx="36" fill="url(#expBg)"/>` +
     `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="26" fill="none" stroke="${tier[2]}" stroke-opacity="0.55" stroke-width="2"/>` +
-    `<text x="48" y="46" font-family="serif" font-size="24" letter-spacing="4" fill="#ffffff" fill-opacity="0.75">A股风云录 · 典藏卡</text>` +
+    `<text x="48" y="46" font-family="serif" font-size="24" letter-spacing="4" fill="#ffffff" fill-opacity="0.75">${xmlEsc((def.packName || '').replace(/包$/, ''))} · 典藏卡</text>` +
     `<text x="${W - 48}" y="46" text-anchor="end" font-family="sans-serif" font-size="24" font-weight="700" fill="${tier[2]}">${xmlEsc(def.rarityMark)} ${xmlEsc(def.rarityLabel)}</text>` +
     `<rect x="41" y="62" width="668" height="480" rx="14" fill="#0b0d12"/>` +
     art +
@@ -2277,6 +2327,7 @@ function saveCardPng(def) {
     `<line x1="48" y1="756" x2="${W - 48}" y2="756" stroke="#ffffff" stroke-opacity="0.25"/>` +
     detailLines.map((ln, i) => `<text x="48" y="${798 + i * 34}" font-family="sans-serif" font-size="25" fill="#ffffff" fill-opacity="0.9">${xmlEsc(ln)}</text>`).join('') +
     `<text x="48" y="1012" font-family="sans-serif" font-size="23" fill="#ffffff" fill-opacity="0.6">NO. ${xmlEsc(def.serial)}</text>` +
+    `<text x="${W / 2}" y="1012" text-anchor="middle" font-family="sans-serif" font-size="23" fill="#ffffff" fill-opacity="0.6">${xmlEsc((def.packName || '').replace(/包$/, ''))}</text>` +
     `<text x="${W - 48}" y="1012" text-anchor="end" font-family="sans-serif" font-size="23" fill="#ffffff" fill-opacity="0.6">典藏娱乐 · 不构成投资建议</text>` +
     `</svg>`;
 
@@ -2710,6 +2761,7 @@ function tick(nowMs) {
   const sbTarget = showcaseCard || zoomedCard;
   saveTargetDef = sbTarget ? sbTarget.def : null;
   showcaseBar.hidden = !sbTarget;
+  syncShowcaseNav();
   syncUiState();
 
   if (stageState === 'open' && orbitStartedAt && clockSec > orbitStartedAt + (prefersReducedMotion ? 0.1 : ORBIT_DURATION + 0.22)) {

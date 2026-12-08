@@ -2,8 +2,8 @@
 // 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=7';
-import { PANDA_ART } from './panda-art.js?v=7';
+import { PACKS, CARDS } from './cards-data.js?v=8';
+import { PANDA_ART } from './panda-art.js?v=8';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -253,10 +253,26 @@ function barsSVG(id) {
 
 // —— 黑话：錾刻立体字招牌（多层挤出 + 金面 + 落地长影；关灯吃面配蜡烛道具） ——
 function signSVG(term, withCandle) {
-  const fs = term.length > 5 ? 46 : term.length > 3 ? 58 : 78;
-  const y = 168;
-  const layers = [9, 7.2, 5.4, 3.6, 1.8].map((o) =>
-    `<text x="160" y="${y + o}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#171106">${esc(term)}</text>`).join('');
+  // ?v=8 防裁字：单行总宽（全角字 ≈ 1em/字）超画窗可用宽 268 时改两行排
+  // （优先在「（」处断词），字号按最长行反算，立体大字永不溢出画窗。
+  const MAXW = 268;
+  let lines = [term];
+  let fs = term.length > 5 ? 46 : term.length > 3 ? 58 : 78;
+  if (fs * term.length > MAXW) {
+    let cut = term.indexOf('（');
+    if (cut < 2 || cut > term.length - 2) cut = Math.ceil(term.length / 2);
+    lines = [term.slice(0, cut), term.slice(cut)];
+    const longest = Math.max(lines[0].length, lines[1].length);
+    fs = Math.min(58, Math.floor(MAXW / longest));
+  }
+  const lineH = fs * 1.18;
+  const y0 = 168 - ((lines.length - 1) * lineH) / 2;
+  const lineEls = (dy, attrs) => lines.map((ln, i) =>
+    `<text x="160" y="${(y0 + i * lineH + dy).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" ${attrs}>${esc(ln)}</text>`).join('');
+  const layers = [9, 7.2, 5.4, 3.6, 1.8].map((o) => lineEls(o, 'fill="#171106"')).join('');
+  const longest = Math.max(...lines.map((l) => l.length));
+  const ruleW = fs * longest * 0.72;
+  const ruleY = y0 + (lines.length - 1) * lineH + fs * 0.52;
   const candle = withCandle
     ? `<ellipse cx="272" cy="248" rx="20" ry="4.6" fill="#000" opacity="0.45"/>
        <circle cx="272" cy="216" r="17" fill="#ffb340" opacity="0.16"/>
@@ -272,12 +288,12 @@ function signSVG(term, withCandle) {
     <filter id="sBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
   </defs>
   <ellipse cx="160" cy="250" rx="120" ry="11" fill="url(#sFloor)"/>
-  <text x="188" y="252" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.30" filter="url(#sBlur)" transform="skewX(-38)">${esc(term)}</text>
+  <text x="188" y="${(y0 + (lines.length - 1) * lineH + 84).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#000" opacity="0.30" filter="url(#sBlur)" transform="skewX(-38)">${esc(lines[lines.length - 1])}</text>
   ${layers}
-  <text x="160" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="url(#sg)">${esc(term)}</text>
-  <text x="160" y="${y - 1.6}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="'Noto Serif CJK SC',serif" fill="#fff" opacity="0.20">${esc(term)}</text>
-  <rect x="${160 - fs * term.length * 0.36}" y="196" width="${fs * term.length * 0.72}" height="5" rx="2.5" fill="#0c0d10"/>
-  <rect x="${160 - fs * term.length * 0.36}" y="196" width="${fs * term.length * 0.72}" height="1.6" rx="0.8" fill="#e9c766" opacity="0.55"/>
+  ${lineEls(0, 'fill="url(#sg)"')}
+  ${lineEls(-1.6, 'fill="#fff" opacity="0.20"')}
+  <rect x="${160 - ruleW / 2}" y="${ruleY.toFixed(1)}" width="${ruleW.toFixed(1)}" height="5" rx="2.5" fill="#0c0d10"/>
+  <rect x="${160 - ruleW / 2}" y="${ruleY.toFixed(1)}" width="${ruleW.toFixed(1)}" height="1.6" rx="0.8" fill="#e9c766" opacity="0.55"/>
   ${candle}
   <text x="160" y="282" text-anchor="middle" font-size="12" letter-spacing="5" fill="#9a917a">股 市 黑 话 · 典 故 词 条</text>
 </svg>`;
@@ -591,35 +607,45 @@ function epiPoints(R, r, d, cx, cy, scale, rotDeg) {
 }
 
 export function cardBackSVG() {
+  // ?v=8 卡背 A 案「纪念章」（用户选定，源图 mockups/back-A.svg 图层拆解）：
+  // 金色 bevel 框环 + 酒红场面 + 红金双色菱格纹 + 玑镂花结 + 烛台纪念章 + 斜向柔光。
+  // 卡边厚度由 .card-edge 三层（A 案灰阶）承担，本 SVG 只画背板面。
   const cx = 50, cy = 70;
-  // 双线框之间的小菱格带（沿内框四边等距排布）
-  let band = '';
-  const dia = (x, y, s, op) =>
-    `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" transform="rotate(45 ${x} ${y})" fill="#e8c987" fill-opacity="${op}"/>`;
-  for (let x = 12; x <= 88; x += 6.3) { band += dia(x, 8.2, 1.9, 0.62) + dia(x, 131.8, 1.9, 0.62); }
-  for (let y = 14; y <= 126; y += 6.3) { band += dia(8.2, y, 1.9, 0.62) + dia(91.8, y, 1.9, 0.62); }
-  const corners = [[8.2, 8.2], [91.8, 8.2], [8.2, 131.8], [91.8, 131.8]].map(([x, y]) => dia(x, y, 3.6, 0.95)).join('');
-  // 中央烛台徽记：三根蜡烛（红涨绿跌，A股读法）+ 一根金色均线
-  const candle = (x, top, bot, bodyTop, bodyBot, col) =>
-    `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="${col}" stroke-width="1.1"/>` +
-    `<rect x="${x - 2.2}" y="${bodyTop}" width="4.4" height="${bodyBot - bodyTop}" fill="${col}"/>`;
+  const candle = (x, top, bot, bodyTop, bodyBot, grad) =>
+    `<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="url(#${grad})" stroke-width="1.1"/>` +
+    `<rect x="${x - 2.4}" y="${bodyTop}" width="4.8" height="${bodyBot - bodyTop}" fill="url(#${grad})"/>`;
   const medallion =
-    `<circle cx="${cx}" cy="${cy}" r="17.5" fill="#d8b36a" fill-opacity="0.10"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="14.5" fill="#2a1218" stroke="#d8b36a" stroke-width="1.1"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="12.6" fill="none" stroke="#d8b36a" stroke-opacity="0.55" stroke-width="0.5"/>` +
-    candle(cx - 6.4, cy - 3.4, cy + 5.2, cy - 1.8, cy + 3.4, '#19a05a') +
-    candle(cx, cy - 7.6, cy + 3.2, cy - 5.8, cy + 1.2, '#e63a46') +
-    candle(cx + 6.4, cy - 5.4, cy + 6.4, cy - 3.6, cy + 4.6, '#e63a46') +
-    `<polyline points="${cx - 9},${cy + 6.8} ${cx - 3},${cy + 4.4} ${cx + 3},${cy + 1.8} ${cx + 9},${cy - 1.6}" fill="none" stroke="#e8c987" stroke-width="1.0" stroke-linecap="round"/>`;
+    `<circle cx="${cx}" cy="${cy}" r="18.2" fill="none" stroke="url(#baGoldLin)" stroke-width="1.6"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="16.4" fill="url(#baDisc)"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="13.4" fill="none" stroke="#d8b36a" stroke-opacity="0.5" stroke-width="0.45"/>` +
+    candle(cx - 6.6, cy - 3.4, cy + 5.2, cy - 1.8, cy + 3.4, 'baCndG') +
+    candle(cx, cy - 7.8, cy + 3.2, cy - 6.0, cy + 1.2, 'baCndR') +
+    candle(cx + 6.6, cy - 5.4, cy + 6.4, cy - 3.6, cy + 4.6, 'baCndR') +
+    `<polyline points="${cx - 9.4},${cy + 7.0} ${cx - 3},${cy + 4.6} ${cx + 3},${cy + 1.9} ${cx + 9.4},${cy - 1.7}" fill="none" stroke="#e8c987" stroke-width="1.05" stroke-linecap="round"/>`;
   return (
-    `<svg class="card-back-guilloche" viewBox="0 0 100 140" aria-hidden="true">` +
-    `<rect x="2.6" y="2.6" width="94.8" height="134.8" rx="4.4" fill="none" stroke="#d8b36a" stroke-opacity="0.95" stroke-width="1.0"/>` +
-    `<rect x="5.6" y="5.6" width="88.8" height="128.8" rx="3.4" fill="none" stroke="#d8b36a" stroke-opacity="0.6" stroke-width="0.55"/>` +
-    band + corners +
-    `<polyline points="${hypoPoints(100, 30, 62, cx, cy, 0.295, 0)}" fill="none" stroke="#d8b36a" stroke-opacity="0.66" stroke-width="0.55"/>` +
-    `<polyline points="${hypoPoints(100, 36, 58, cx, cy, 0.315, 24)}" fill="none" stroke="#b98c46" stroke-opacity="0.55" stroke-width="0.48"/>` +
-    `<polyline points="${epiPoints(60, 24, 40, cx, cy, 0.30, 8)}" fill="none" stroke="#eed9a0" stroke-opacity="0.48" stroke-width="0.46"/>` +
+    `<svg class="card-back-guilloche" viewBox="0 0 100 140" aria-hidden="true" data-back="A">` +
+    `<defs>` +
+    `<linearGradient id="baBezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d98b"/><stop offset=".26" stop-color="#c39a3d"/><stop offset=".5" stop-color="#6e4f10"/><stop offset=".74" stop-color="#dcb95e"/><stop offset="1" stop-color="#8a5f13"/></linearGradient>` +
+    `<linearGradient id="baGoldLin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e08a"/><stop offset=".28" stop-color="#d9b45c"/><stop offset=".52" stop-color="#96702a"/><stop offset=".76" stop-color="#e9c766"/><stop offset="1" stop-color="#8a5f13"/></linearGradient>` +
+    `<linearGradient id="baField" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#3d1018"/><stop offset=".54" stop-color="#220810"/><stop offset="1" stop-color="#170509"/></linearGradient>` +
+    `<radialGradient id="baDisc" cx=".38" cy=".3" r="1"><stop offset="0" stop-color="#5c1620"/><stop offset=".6" stop-color="#3a0d15"/><stop offset="1" stop-color="#24060c"/></radialGradient>` +
+    `<linearGradient id="baCndR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e05252"/><stop offset="1" stop-color="#a12626"/></linearGradient>` +
+    `<linearGradient id="baCndG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cb87e"/><stop offset="1" stop-color="#1f7a4e"/></linearGradient>` +
+    `<linearGradient id="baSheen" x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(16 .5 .5)"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".42" stop-color="#ffffff" stop-opacity=".05"/><stop offset=".52" stop-color="#fff4d6" stop-opacity=".13"/><stop offset=".62" stop-color="#ffffff" stop-opacity=".045"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>` +
+    `<pattern id="baLat" width="4.6" height="4.6" patternUnits="userSpaceOnUse">` +
+    `<path d="M-1.2 1.2 L1.2 -1.2 M0 4.6 L4.6 0 M3.4 5.8 L5.8 3.4" stroke="#e8c987" stroke-width="0.15" stroke-opacity="0.5" fill="none"/>` +
+    `<path d="M-1.2 3.4 L1.2 5.8 M0 0 L4.6 4.6 M3.4 -1.2 L5.8 1.2" stroke="#ff826e" stroke-width="0.15" stroke-opacity="0.42" fill="none"/>` +
+    `</pattern>` +
+    `</defs>` +
+    `<rect x="0" y="0" width="100" height="140" rx="5" fill="url(#baBezel)"/>` +
+    `<rect x="0.9" y="0.9" width="98.2" height="138.2" rx="4.4" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="0.35"/>` +
+    `<rect x="2.4" y="2.4" width="95.2" height="135.2" rx="3.6" fill="url(#baField)"/>` +
+    `<rect x="2.4" y="2.4" width="95.2" height="135.2" rx="3.6" fill="url(#baLat)"/>` +
+    `<polyline points="${hypoPoints(100, 30, 62, cx, cy, 0.295, 0)}" fill="none" stroke="#d8b36a" stroke-opacity="0.62" stroke-width="0.52"/>` +
+    `<polyline points="${hypoPoints(100, 36, 58, cx, cy, 0.315, 24)}" fill="none" stroke="#b98c46" stroke-opacity="0.52" stroke-width="0.46"/>` +
+    `<polyline points="${epiPoints(60, 24, 40, cx, cy, 0.30, 8)}" fill="none" stroke="#eed9a0" stroke-opacity="0.46" stroke-width="0.44"/>` +
     medallion +
+    `<rect x="2.4" y="2.4" width="95.2" height="135.2" rx="3.6" fill="url(#baSheen)"/>` +
     `</svg>`
   );
 }

@@ -4239,3 +4239,76 @@ body.lite-carousel .card:not(.showcase-card):not(.hovered) .subject-wrap { trans
 body.lite-carousel .card:not(.showcase-card):not(.hovered) .subject-img { -webkit-box-reflect: none; }
 body.lite-carousel .card:not(.showcase-card):not(.hovered) .hero-num { transform: translateZ(14px); }
 body.lite-carousel .card:not(.showcase-card):not(.hovered) .nameplate { transform: translateZ(7px); }
+
+/* ============================================================
+   18. ?v=8 真机修复批（2026-12-08）
+   ============================================================ */
+
+/* 18.1 典藏册网格行高塌陷修复：.binder-sheet 定高 + .binder-grid flex 定高时，
+   隐式 auto 行被按 min-content（≈20px）定尺寸，aspect-ratio 槽位（217px）溢出行高
+   互相堆叠（真机录屏实证）。grid-auto-rows: max-content 强制行高按槽位实际高度走。 */
+.binder-grid { grid-auto-rows: max-content; }
+
+/* 18.2 卡背 A 案「纪念章」深度修复：?v=7 卡边第三层加深到 translateZ(-9px) 后，
+   比卡背（-7px）更靠近背面观察者，整层不透明深色边板把卡背完全盖住 = 纯黑板。
+   卡背提到 11px（越过最深边层 2px），背板面由 cardBackSVG 的 A 案图层绘制；
+   CSS 背景同步为 A 案酒红场面渐变，SVG 万一未渲染也不是黑板。 */
+.card-back {
+  transform: rotateY(180deg) translateZ(11px);
+  background:
+    radial-gradient(90% 62% at 50% 46%, rgba(255, 196, 110, 0.10), rgba(0, 0, 0, 0) 62%),
+    linear-gradient(160deg, #3d1018 0%, #220810 54%, #170509 100%);
+}
+/* A 案卡边灰阶（源图 back-A.svg 边层 #26262b / #141416 / #0a0a0c） */
+.card-edge:nth-child(1) { background: #26262b; }
+.card-edge:nth-child(2) { background: #141416; }
+.card-edge:nth-child(3) { background: #0a0a0c; }
+
+/* 18.3 检视/展示态扫光恢复之一：.frame-holo 原先排在 .face-frame 之前且无 z-index，
+   被 .face-frame 的不透明背景整层盖住（框环流光从未真正显示）。
+   提到框环上层，并用 clip-path 只保留框环环形区域（不覆画窗与文字板）。 */
+.card-face > .frame-holo {
+  z-index: 2;
+  clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, 3.5% 2.6%, 3.5% 97.4%, 96.5% 97.4%, 96.5% 2.6%, 3.5% 2.6%);
+}
+
+/* 18.4 检视/展示态扫光恢复之二：.win-glare 改普通混合的柔白径向扫光
+   （不再单靠 mix-blend-mode: overlay——iOS preserve-3d 场景下混合层易被忽略），
+   光斑中心跟随 --px/--py、强度跟随 --hyp，静止回落干净。 */
+.card-face .win-glare {
+  mix-blend-mode: normal;
+  background: radial-gradient(420px circle at calc(var(--px) * 1%) calc(var(--py) * 1%),
+    rgba(255, 246, 220, 0.34), rgba(255, 246, 220, 0.10) 42%, rgba(255, 246, 220, 0) 68%);
+  opacity: calc(0.30 + var(--hyp) * 0.70);
+}
+
+/* 18.5 展示态与舞台箭头隔离：inspect 态舞台换包箭头/邻包一律隐藏且不响应；
+   展示翻卡用独立 .sc-nav（JS 按上下文控制 hidden）。 */
+body[data-ui="inspect"] .swipe-arrow,
+body[data-ui="inspect"] #nbLeft,
+body[data-ui="inspect"] #nbRight {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.sc-nav {
+  position: fixed;
+  top: 46%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 179, 106, 0.55);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.14), rgba(10, 10, 14, 0.72) 62%);
+  color: #f3e3bb;
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 65;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  -webkit-tap-highlight-color: transparent;
+}
+.sc-nav[hidden] { display: none !important; }
+.sc-prev { left: max(10px, env(safe-area-inset-left)); }
+.sc-next { right: max(10px, env(safe-area-inset-right)); }
