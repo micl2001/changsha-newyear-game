@@ -1,9 +1,9 @@
 // A股风云录 · prism 骨架适配层
-// 把 cards-data.js 的 74 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
+// 把 cards-data.js 的 125 张卡（唯一数据出处）转换成 prism 引擎的卡定义，
 // 并生成全部卡面美术（SVG）：写实材质路线——金属纪念章 / 切割钻石 / 铬面字 / 錾刻铭牌 / 真实K线与形态图。
 // 唯一例外：股民语录包 5 张熊猫头表情包卡按原梗图样子还原。
-import { PACKS, CARDS } from './cards-data.js?v=9';
-import { PANDA_ART } from './panda-art.js?v=9';
+import { PACKS, CARDS } from './cards-data.js?v=10';
+import { PANDA_ART } from './panda-art.js?v=10';
 
 export const PACK_BRAND = {
   logo: 'A股风云录',
@@ -12,7 +12,7 @@ export const PACK_BRAND = {
   footerLeft: 'A股风云录 // 典藏卡',
   footerRight: '5 张典藏卡',
   microSpec: '典藏娱乐 · 公开资料整理 · 不构成投资建议',
-  backHeadline: '六大卡包 · 74 张典藏卡\nUR 妖王与隐藏彩蛋等你来抽',
+  backHeadline: '六大卡包 · 125 张典藏卡\nUR 妖王与隐藏彩蛋等你来抽',
   backSpec: 'A-SHARE ARCHIVE PACK · LOT 2026-A01',
 };
 
@@ -380,6 +380,14 @@ function diagramSVG(key) {
     ditian: () => candleScene([[0.86, 0.62], [0.62, 0.38], [0.38, 0.14], [0.14, 0.88]]),
     zhuigao: () => candleScene([[0.14, 0.34], [0.34, 0.55], [0.55, 0.76], [0.76, 0.88], [0.88, 0.78]], '<path d="M262 22 V52 M262 24 L282 29 L262 34" stroke="#ffd454" stroke-width="3" fill="none"/>'),
     chaodi: () => candleScene([[0.86, 0.7], [0.7, 0.55], [0.55, 0.4], [0.4, 0.25], [0.25, 0.14]], '<path d="M268 130 L292 158 M292 138 V158 H272" stroke="#ff8f98" stroke-width="3.4" fill="none"/>'),
+    shouyin: () => candleScene([[0.15, 0.35], [0.35, 0.55], [0.55, 0.72], [0.72, 0.6], [0.58, 0.86]]),
+    longhuitou: () => candleScene([[0.12, 0.3], [0.3, 0.5], [0.5, 0.68], [0.68, 0.55], [0.55, 0.46], [0.46, 0.62], [0.62, 0.84]]),
+    ruozhuanqiang: () => candleScene([[0.4, 0.34], [0.34, 0.38], [0.38, 0.3], [0.3, 0.52], [0.52, 0.74], [0.74, 0.9]]),
+    fenqi: () => candleScene([[0.14, 0.32], [0.32, 0.5], [0.5, 0.42], [0.42, 0.56], [0.56, 0.48], [0.48, 0.7], [0.7, 0.88]]),
+    kongzhong: () => candleScene([[0.1, 0.28], [0.28, 0.48], [0.48, 0.62], [0.62, 0.6], [0.6, 0.64], [0.64, 0.62], [0.62, 0.8], [0.8, 0.92]]),
+    laoyatou: () => candleScene([[0.14, 0.3], [0.3, 0.52], [0.52, 0.66], [0.66, 0.5], [0.5, 0.4], [0.4, 0.52], [0.52, 0.6]]),
+    xianren: () => candleScene([[0.2, 0.34], [0.34, 0.48], [0.55, 0.5], [0.5, 0.62], [0.62, 0.78]], '<line x1="162" y1="24" x2="162" y2="91" stroke="#e63a46" stroke-width="2.4"/>'),
+    huimaqiang: () => candleScene([[0.12, 0.34], [0.34, 0.4], [0.4, 0.33], [0.33, 0.3], [0.3, 0.48], [0.48, 0.68]]),
   };
   return (M[key] || M.stairs)();
 }
@@ -453,6 +461,8 @@ const MEDAL_CHAR = {
   'youzi-1': '赵', 'youzi-2': '养', 'youzi-3': '陈', 'youzi-4': '新', 'youzi-5': '方',
   'youzi-6': '鳄', 'youzi-7': '桑', 'youzi-8': '孙', 'youzi-9': '拉', 'youzi-10': '佛',
   'youzi-11': '成', 'egg-chuiniu': '牛',
+  'youzi-12': '章', 'youzi-13': '翔', 'youzi-14': '欢', 'youzi-15': '呼', 'youzi-16': '葛',
+  'youzi-17': '六', 'youzi-18': '林', 'youzi-19': '屠',
 };
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 
